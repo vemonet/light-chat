@@ -277,9 +277,11 @@ async def log_tool_calls(ctx: ServerRequestContext[Any, Any], call_next: CallNex
 mcp.middleware.append(log_tool_calls)
 
 
-async def log_run(events: AsyncIterator[BaseEvent], model: str, question: str | None) -> AsyncIterator[BaseEvent]:
-    """Pass the events through, and append the question, answer, provenance and tool calls of the run to the log
-    file once it ends, also when it fails or the client disconnects"""
+async def log_run(
+    events: AsyncIterator[BaseEvent], model: str, effort: str | None, question: str | None, messages: list[Any]
+) -> AsyncIterator[BaseEvent]:
+    """Pass the events through, and append the request (model, effort, question, message history) with the answer,
+    provenance and tool calls of the run to the log file once it ends, also when it fails or the client disconnects"""
     start = time.monotonic()
     answer, provenance, error = "", "", None
     tool_calls: dict[str, dict[str, Any]] = {}
@@ -305,7 +307,10 @@ async def log_run(events: AsyncIterator[BaseEvent], model: str, question: str | 
             "timestamp": datetime.now(UTC).isoformat(),
             "duration": round(time.monotonic() - start, 2),
             "model": model,
+            "effort": effort,
             "question": question,
+            # Full history sent by the client, the question being its last user message
+            "messages": messages,
             "answer": answer,
             "provenance": provenance,
             "tool_calls": list(tool_calls.values()),
@@ -338,7 +343,8 @@ async def chat(request: Request) -> Response:
     chat_model = OpenAIChatModel(model, provider=provider, settings=model_settings)
     events = adapter.run_stream(model=chat_model, deps=context)
     question = last_user_text(body)
-    events = log_run(split_provenance(events, tool_servers, question, model), model, question)
+    events = split_provenance(events, tool_servers, question, model)
+    events = log_run(events, model, level, question, body.get("messages") or [])
     return adapter.streaming_response(events)
 
 
