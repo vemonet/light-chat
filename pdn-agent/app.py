@@ -26,6 +26,7 @@ from light_chat_ui import chat_router, setup_logging
 from light_chat_ui.mcp_apps import PROXIED_REQUEST, UIToolset, proxied_response, ui_meta
 from mcp.server.context import CallNext, HandlerResult, ServerRequestContext
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp_types import Tool
 from pydantic import BaseModel, BeforeValidator, Field, SecretStr
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
@@ -35,6 +36,8 @@ from pydantic_ai.toolsets import AbstractToolset, CombinedToolset, ToolsetTool
 from pydantic_ai.ui.ag_ui import AGUIAdapter
 from pydantic_settings import BaseSettings, NoDecode
 
+from annotations import load_annotations
+from index import Embedder, Server, ToolIndex, index_server
 from mcp_servers import mcp
 from prompt import SYSTEM_PROMPT
 from skills import SKILLS, SKILLS_PROMPT
@@ -68,11 +71,12 @@ class Model(BaseModel):
 
 
 class McpServer(BaseModel):
-    """MCP server used by the agent, with its number of tools, None when it did not answer at startup"""
+    """MCP server used by the agent, with the metadata of its tools (MCP definition and JSON-LD description), None
+    when it did not answer at startup"""
 
     id: str
     url: str
-    tools: int | None
+    tools: list[dict[str, Any]] | None
 
 
 class Info(BaseModel):
@@ -121,6 +125,13 @@ class Settings(BaseSettings):
     feedback_log_file: Path = Path("data/feedback_logs.jsonl")
     # Hide the MCP tools from the model until it finds them with the `search_tools` tool, instead of sending them all
     defer_tools: bool = True
+    # LanceDB folder of the index of the tools of all MCP servers, searched by the MCP server on `/index/mcp`.
+    # Delete it to index the tools again. The embedding model is downloaded next to it, in `fastembed`
+    index_dir: Path = Path("data/index")
+    # Reference file of the EDAM terms of the tools, kept in git and filled by `annotate.py`
+    annotations_file: Path = Path("annotations.json")
+    # Model writing the annotations of the tools in `annotate.py`, the first of `models` by default
+    index_model: str | None = None
 
 
 settings = Settings()
@@ -135,6 +146,9 @@ REMOTE_MCP_SERVERS = {
     "brc-analytics": "https://brc-analytics.org/api/v1/mcp/",
     # "excalidraw": "https://mcp.excalidraw.com/mcp",
 }
+# URL of each MCP server by ID. The one of this app is relative like `chat`, resolved by the UI against the URL of
+# `/info`
+SERVER_URLS = {mcp.name: "mcp", **REMOTE_MCP_SERVERS}
 
 
 class AppsToolset(UIToolset):
@@ -165,6 +179,13 @@ tool_servers = {
 server_instructions = {mcp.name: mcp.instructions} if mcp.instructions else {}
 # Number of tools of each MCP server by ID, read at startup, None for the remote ones not answering then
 server_tools: dict[str, int | None] = {}
+# Index of the tools of all the servers, built at startup, and the MCP server searching it
+tool_index = ToolIndex(
+    settings.index_dir,
+    Embedder(settings.index_dir.parent / "fastembed"),
+    load_annotations(settings.annotations_file),
+)
+index_mcp = index_server(tool_index)
 
 
 # Toolsets of the agent: the remote ones combined from the list filled at startup, read by each run. Their tools are
@@ -211,9 +232,9 @@ def load_skill(name: str) -> str:
     return SKILLS[name].instructions
 
 
-async def connect_remote(stack: AsyncExitStack, ts: MCPToolset) -> int | None:
+async def connect_remote(stack: AsyncExitStack, ts: MCPToolset) -> list[Tool] | None:
     """Open the session of a remote MCP server until the stack closes, keeping its tools and instructions. Returns its
-    number of tools, or None and a warning if it is unavailable"""
+    tools, or None and a warning if it is unavailable"""
     server_id = ts.id or ts.label
     try:
         async with asyncio.timeout(10):
@@ -227,7 +248,7 @@ async def connect_remote(stack: AsyncExitStack, ts: MCPToolset) -> int | None:
     if ts.instructions:
         server_instructions[server_id] = ts.instructions
     connected_remote.append(ts)
-    return len(tools)
+    return tools
 
 
 def log_servers(kind: str, tools: dict[str, int]) -> None:
@@ -236,17 +257,30 @@ def log_servers(kind: str, tools: dict[str, int]) -> None:
     logger.info(f"{len(tools)} {kind} MCP servers, {sum(tools.values())} tools: {servers}")
 
 
-# The session manager of the MCP server, and the sessions of the remote servers, run for the whole app lifetime
+async def build_index() -> None:
+    """Index the tools of the servers, an error is logged and only costs the search of the index"""
+    try:
+        await tool_index.build()
+    except Exception:
+        logger.exception("Could not index the tools of the MCP servers")
+
+
+# The session managers of the MCP servers, and the sessions of the remote servers, run for the whole app lifetime
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    async with AsyncExitStack() as stack, mcp.session_manager.run():
+    async with AsyncExitStack() as stack, mcp.session_manager.run(), index_mcp.session_manager.run():
         # One after the other: the MCP client must be closed by the task that opened it
         remote_tools = {ts.id or ts.label: await connect_remote(stack, ts) for ts in remote_toolsets}
-        local_tools = {mcp.name: len(await mcp.list_tools())}
-        server_tools.update(local_tools | remote_tools)
-        log_servers("local", local_tools)
-        log_servers("remote", {id: n for id, n in remote_tools.items() if n is not None})
+        tools = {mcp.name: await mcp.list_tools()} | {id: t for id, t in remote_tools.items() if t is not None}
+        server_tools.update({id: len(tools[id]) if id in tools else None for id in [mcp.name, *remote_tools]})
+        log_servers("local", {mcp.name: len(tools[mcp.name])})
+        log_servers("remote", {id: len(t) for id, t in tools.items() if id != mcp.name})
+        # The tools of the servers that answered are indexed in the background, the new ones are embedded.
+        # The URL of the local server is relative like `chat`, resolved against the URL of the app
+        tool_index.servers = {id: Server(SERVER_URLS[id], t) for id, t in tools.items()}
+        indexing = asyncio.create_task(build_index())
         yield
+        indexing.cancel()
 
 
 app = FastAPI(title="Pathogen Data Network agent", lifespan=lifespan)
@@ -304,6 +338,7 @@ async def log_tool_calls(ctx: ServerRequestContext[Any, Any], call_next: CallNex
 
 
 mcp.middleware.append(log_tool_calls)
+index_mcp.middleware.append(log_tool_calls)
 
 
 async def tag_servers(events: AsyncIterator[BaseEvent]) -> AsyncIterator[BaseEvent]:
@@ -407,11 +442,19 @@ async def favicon() -> FileResponse:
 
 @app.get("/info")
 async def info() -> Info:
-    """Models available for `/chat` with their effort levels, and the MCP servers of the agent with their number of
-    tools, as read at startup (no request to the remote servers, also used as healthcheck)"""
-    # Relative like `chat`, resolved by the UI against the URL of `/info`
-    urls = {mcp.name: "mcp", **REMOTE_MCP_SERVERS}
-    servers = [McpServer(id=id, url=urls[id], tools=n) for id, n in server_tools.items()]
+    """Models available for `/chat` with their effort levels, and the MCP servers of the agent with their tools as
+    read at startup (no request to the remote servers, also used as healthcheck). Each tool has its MCP definition
+    (description, input and output schemas) and its JSON-LD description from the index"""
+    servers = [
+        McpServer(
+            id=id,
+            url=SERVER_URLS[id],
+            tools=[tool_index.describe(id, t) for t in tool_index.servers[id].tools]
+            if id in tool_index.servers
+            else None,
+        )
+        for id in server_tools
+    ]
     return Info(models=settings.models, mcp_servers=servers)
 
 
@@ -461,3 +504,8 @@ transport_security = TransportSecuritySettings(
 # MCP server of the app at `/mcp`, its route added to the app instead of mounting it under a prefix
 mcp_app = mcp.streamable_http_app(stateless_http=True, json_response=True, transport_security=transport_security)
 app.router.routes.extend(mcp_app.routes)
+# MCP server searching the index of the tools at `/index/mcp`
+index_app = index_mcp.streamable_http_app(
+    streamable_http_path="/index/mcp", stateless_http=True, json_response=True, transport_security=transport_security
+)
+app.router.routes.extend(index_app.routes)

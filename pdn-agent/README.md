@@ -19,7 +19,8 @@ FastAPI app federating biological data resources through MCP servers, for light-
   | `string`        | [STRING](https://string-db.org) protein networks, complementing their public MCP server                             | `show_string_network`                                        |
 
 - `/chat`: AG-UI endpoint, a Pydantic AI agent using the MCP server of the app, called in-process, and the public MCP servers of [STRING](https://mcp.string-db.org), [ExPASy](https://chat.expasy.org/mcp) (SPARQL over SIB resources, and the UniProt tools and widgets), and [BRC Analytics](https://brc-analytics.org/api/v1/mcp/).
-- `/info`: models available for `/chat` with their effort levels, and the MCP servers of the agent with their number of tools as read at startup
+- `/index/mcp`: a second MCP server with one tool, `search_resources(input_query)`, searching the tools of all the MCP servers above in a [LanceDB](https://lancedb.com) index, see [Index of the tools](#index-of-the-tools)
+- `/info`: models available for `/chat` with their effort levels, and the MCP servers of the agent with their tools as read at startup. Each tool is the same JSON-LD document as in the results of `search_resources`, its MCP definition with EDAM terms, without the `@context` and the `score`
 - `/feedback`: thumbs up/down given to an answer in the chat UI, with the comment of the user and the whole conversation, appended to `data/feedback_logs.jsonl`
 - `/`: chat UI from the [`light-chat-ui` Python package](../packages/python/README.md)
 
@@ -39,6 +40,8 @@ MODELS='[{"name": "deepseek/deepseek-v4.1-flash-1017", "effort": ["none", "low",
 NCBI_API_KEY=
 # Optional, public hostnames behind a reverse proxy, accepted by the MCP server besides localhost
 # ALLOWED_HOSTS=pdn.example.org
+# Optional, model annotating the tools in annotate.py (the first of MODELS by default)
+# INDEX_MODEL=deepseek/deepseek-v4.1-flash-1017
 ```
 
 Start the server:
@@ -48,6 +51,49 @@ vp run pdn
 ```
 
 Open http://localhost:8084, and pick the model and its reasoning effort in the settings menu. Try "How many Klebsiella pneumoniae isolates in NCBI Pathogen Detection carry a KPC carbapenemase gene?", "Which E. coli gene expression studies involve ciprofloxacin?" or "Show the domains, PTMs and variants of human AKT1".
+
+## Index of the tools
+
+The EDAM terms of the tools are in the reference file [`annotations.json`](annotations.json), kept in git to be reviewed and edited by hand. For each tool of each server it has a description and keywords, used for the search only, its EDAM `topics` and `formats`, and the EDAM data term of its `inputs` and `outputs`. Add the tools that are not in the file yet, e.g. after a server got new tools, with:
+
+```bash
+vp run pdn:annotate
+```
+
+It runs [`annotate.py`](annotate.py), which calls `INDEX_MODEL` once per missing tool and leaves the tools already in the file as they are. Remove a tool from the file to annotate it again. It also warns about the terms of the file that are not in EDAM, and lists the tools of the file that their server no longer has.
+
+At startup the tools of all the MCP servers, local and remote, are indexed in the LanceDB folder `data/index` (`INDEX_DIR`) by [`index.py`](index.py), in the background: the description of each tool and its annotation are embedded on the CPU of the app by [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), run with [fastembed](https://github.com/qdrant/fastembed). No embedding is requested from the model endpoint. The model (465 MB) is downloaded from Hugging Face to `data/fastembed` the first time, and takes about 1 GB of memory once loaded. It reads the first 512 tokens of a text, so the annotation comes before the description of the tool in the text embedded. A tool already indexed with the same text is skipped, so only the first start, the new tools and the ones whose description or annotation changed are embedded. Tools that are not in the reference file are indexed and served without EDAM terms, and listed in a warning.
+
+`search_resources` embeds the query and returns the documents of the closest tools, each with its `@context` and a similarity `score`.
+
+A tool is described by one JSON-LD document, built by [`annotations.py`](annotations.py): its MCP definition (name, description, input and output schemas, hints) with a few RDF terms added, following the [Bioschemas ComputationalTool](https://bioschemas.org/profiles/ComputationalTool) profile used with [EDAM](https://edamontology.org) by registries of bioinformatics tools:
+
+```json
+{
+  "@context": { "schema": "https://schema.org/", "edam": "http://edamontology.org/", "...": "..." },
+  "@id": "https://mcp.string-db.org/#string_interactions_query_set",
+  "@type": "schema:SoftwareApplication",
+  "name": "string_interactions_query_set",
+  "title": "STRING: Get interactions within query set",
+  "description": "Retrieves the interactions between the query proteins...",
+  "url": "https://mcp.string-db.org/",
+  "topics": [{ "@id": "edam:topic_0128", "label": "Protein interactions" }],
+  "formats": [{ "@id": "edam:format_3464", "label": "JSON" }],
+  "input": [
+    { "name": "proteins", "data": { "@id": "edam:data_0989", "label": "Protein identifier" } },
+    { "name": "species", "data": { "@id": "edam:data_1868", "label": "Taxon" } }
+  ],
+  "output": [{ "name": "physical", "data": { "@id": "edam:data_0906", "label": "Protein interaction data" } }],
+  "inputSchema": { "type": "object", "properties": { "...": "..." } },
+  "outputSchema": { "type": "object", "additionalProperties": true }
+}
+```
+
+- `@id` is the URL of the MCP server with the name of the tool, `url` the server to connect to
+- `topics`, `formats`, and `data` of the `input` arguments and `output` fields are EDAM terms with their label. Only the arguments and fields with a term are listed, the others are in the schemas. An `output` is named by its path in the result, with `*` for keys that vary, e.g. `results.run_accession` or `matches.*.symbol`. `formats` are the formats of content inside the result, like FASTA, not JSON itself
+- the keys of the MCP definition that are not in the `@context`, like the schemas, are plain JSON ignored by RDF tools
+
+The model of `annotate.py` picks the terms among the EDAM topic, format and data terms listed in its prompt, downloaded once to `data/EDAM.tsv`. Terms that are not in EDAM are dropped, and the labels are the ones of EDAM. The names of the output fields of a tool without output schema are read by the model in its description: check them in the reference file.
 
 ## Provenance
 

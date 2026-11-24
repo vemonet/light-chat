@@ -36,7 +36,7 @@ from ..server import mcp
 from . import coverage, databases, parsing, pathogens
 from .databases import DATABASES, RUNINFO_OPEN_ACCESS_EMPTY
 from .envelope import NCBIError, envelope, provenance
-from .eutils import MAX_ESUMMARY_UIDS, Timer, TransportError
+from .eutils import MAX_ESUMMARY_UIDS, Timer, TransportError, record_calls
 from .shared import client, pathogen_client, pathogen_filter  # one client per service, sharing one rate limiter
 
 # Caps chosen from measured payload sizes, not guessed. Exceeding them produces
@@ -72,13 +72,10 @@ async def _run(coro_fn, tool_name: str):
     ``records_by_database``
         Per-database record attribution, for the tools that touch more than one.
     """
-    # Both services are drained, every time. A tool that used only one leaves
-    # the other's log empty, which costs nothing --- but leaving a stale call
-    # behind would credit the next tool's result with a request it never made.
-    client.reset_call_log()
-    pathogen_client.reset_call_log()
+    # The requests of both services are recorded for this tool call only: the
+    # clients are shared by the tool calls running at the same time.
     try:
-        with Timer() as timer:
+        with record_calls() as calls, Timer() as timer:
             summary, data, extra = await coro_fn()
             cover = await _coverage(extra, data)
     except NCBIError as exc:
@@ -87,7 +84,7 @@ async def _run(coro_fn, tool_name: str):
         raise _fail(str(exc)) from exc
 
     prov = provenance(
-        client.reset_call_log() + pathogen_client.reset_call_log(),
+        calls,
         elapsed_ms=timer.elapsed_ms,
         tool=tool_name,
         query_translation=extra.get("query_translation"),

@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, NamedTuple, Self
 from urllib.parse import urlencode
 
@@ -68,6 +71,30 @@ class Call(NamedTuple):
     service: str = EUTILS_SOURCE
 
 
+# Requests of the tool call running in the current task, for its provenance. A
+# context variable and not an attribute of the clients: they are shared by the
+# tool calls running at the same time, whose requests would end up in each
+# other's provenance. Tasks started by a tool call inherit its log.
+_call_log: ContextVar[list[Call] | None] = ContextVar("ncbi_call_log", default=None)
+
+
+@contextmanager
+def record_calls() -> Generator[list[Call]]:
+    """Record the requests made inside the block, by any client, for one tool call."""
+    calls: list[Call] = []
+    token = _call_log.set(calls)
+    try:
+        yield calls
+    finally:
+        _call_log.reset(token)
+
+
+def log_call(call: Call) -> None:
+    """Add a request to the log of the running tool call, if it records one."""
+    if (calls := _call_log.get()) is not None:
+        calls.append(call)
+
+
 class EUtilsClient:
     """Shared, paced HTTP client for E-utilities.
 
@@ -80,8 +107,6 @@ class EUtilsClient:
         self.email = os.environ.get("NCBI_EMAIL") or DEFAULT_EMAIL
         self.limiter = RateLimiter(has_api_key=bool(self.api_key))
         self._client: httpx.AsyncClient | None = None
-        # Requests made during the current tool invocation, for provenance.
-        self.call_log: list[Call] = []
 
     async def _get_client(self) -> httpx.AsyncClient:
         if self._client is None:
@@ -132,7 +157,7 @@ class EUtilsClient:
         # stripped. Everything else is exactly what went on the wire.
         public_query = {k: v for k, v in query.items() if k != "api_key"}
         public_url = f"{url}?{urlencode(public_query, doseq=True)}"
-        self.call_log.append(Call(utility, db, public_url, purpose))
+        log_call(Call(utility, db, public_url, purpose))
 
         client = await self._get_client()
         last_status: int | None = None
@@ -198,11 +223,6 @@ class EUtilsClient:
         # be hiding in this body; check_for_error knows all three.
         check_for_error(payload)
         return payload
-
-    def reset_call_log(self) -> list[Call]:
-        """Take and clear the calls recorded so far. Called once per tool invocation."""
-        calls, self.call_log = self.call_log, []
-        return calls
 
 
 def _loads(text: str) -> Any:

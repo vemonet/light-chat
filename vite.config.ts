@@ -51,7 +51,8 @@ export default defineConfig({
   },
   fmt: {
     printWidth: 120,
-    ignorePatterns: [".claude/**", "**/dist/**", "CHANGELOG.md"],
+    // The annotations of the tools are written by `pdn-agent/annotate.py`, one line per term
+    ignorePatterns: [".claude/**", "**/dist/**", "CHANGELOG.md", "pdn-agent/annotations.json"],
   },
   staged: {
     "*.{js,ts,tsx,vue,svelte}": "vp check --fix",
@@ -76,6 +77,11 @@ export default defineConfig({
       pdn: {
         dependsOn: ["build:py", "pdn-agent#build"],
         command: ["cd pdn-agent && uv run --env-file .env uvicorn app:app --port 8083 --reload"],
+      },
+      // Add the tools of the MCP servers missing in the reference file `pdn-agent/annotations.json`
+      "pdn:annotate": {
+        command: ["cd pdn-agent && uv run --env-file .env annotate.py"],
+        cache: false,
       },
     },
   },

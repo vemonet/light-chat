@@ -180,11 +180,13 @@ async function loadServers(source: McpServerInfo[] | string): Promise<McpServerI
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** Number of tools of a server, given as a number or as the list of its tools, null when it is unavailable */
+const toolCount = (s: McpServerInfo) => (Array.isArray(s.tools) ? s.tools.length : (s.tools ?? null));
 
 /** Button listing the MCP servers of the agent with their number of tools, hidden when there are none */
 export function McpServersSetting(props: { source: McpServerInfo[] | string }) {
   const [servers] = createResource(() => props.source, loadServers);
-  const total = () => (servers() ?? []).reduce((sum, s) => sum + (s.tools ?? 0), 0);
+  const total = () => (servers() ?? []).reduce((sum, s) => sum + (toolCount(s) ?? 0), 0);
   return (
     <Show when={servers()?.length}>
       <Popover label="MCP servers" trigger={<PlugIcon />}>
@@ -196,10 +198,12 @@ export function McpServersSetting(props: { source: McpServerInfo[] | string }) {
             <ul>
               <For each={servers()}>
                 {(s) => (
-                  <li class="lc-server" classList={{ "lc-off": s.tools == null }}>
+                  <li class="lc-server" classList={{ "lc-off": toolCount(s) == null }}>
                     <span class="lc-server-dot" />
                     <span class="lc-server-id">{humanize(s.id)}</span>
-                    <span class="lc-server-tools">{s.tools == null ? "unavailable" : plural(s.tools, "tool")}</span>
+                    <span class="lc-server-tools">
+                      {toolCount(s) == null ? "unavailable" : plural(toolCount(s)!, "tool")}
+                    </span>
                     {/* Selected in one click, to add the server to another MCP client */}
                     <Show when={s.url}>
                       <Tooltip label={s.url} truncated>

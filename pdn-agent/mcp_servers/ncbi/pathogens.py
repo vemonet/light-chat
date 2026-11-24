@@ -85,7 +85,7 @@ from urllib.parse import urlencode
 import httpx2 as httpx
 
 from .envelope import NCBIError
-from .eutils import MAX_ATTEMPTS, TOOL_NAME, Call, TransportError
+from .eutils import MAX_ATTEMPTS, TOOL_NAME, Call, TransportError, log_call
 from .limiter import RateLimiter
 
 BASE_URL = "https://www.ncbi.nlm.nih.gov/pathogens/pathogens-srv/"
@@ -112,7 +112,6 @@ class PathogensClient:
         # per IP and NCBI-wide, so this service and E-utilities draw on one gate.
         self.limiter = limiter
         self.email = email
-        self.call_log: list[Call] = []
         self._client: httpx.AsyncClient | None = None
 
     async def _get_client(self) -> httpx.AsyncClient:
@@ -144,7 +143,7 @@ class PathogensClient:
         url = f"{BASE_URL}?{urlencode(query)}"
         # No api_key is ever sent (it is ignored by this service), so unlike
         # eutils.py there is nothing to strip before logging the URL.
-        self.call_log.append(Call("pathogens:retrieve", collection, url, purpose, SOURCE))
+        log_call(Call("pathogens:retrieve", collection, url, purpose, SOURCE))
 
         client = await self._get_client()
         for attempt in range(MAX_ATTEMPTS):
@@ -171,10 +170,6 @@ class PathogensClient:
             return _parse(response.text)
 
         raise TransportError(f"NCBI Pathogen Detection request failed after {MAX_ATTEMPTS} attempts.")
-
-    def reset_call_log(self) -> list[Call]:
-        calls, self.call_log = self.call_log, []
-        return calls
 
 
 def _parse(text: str) -> dict[str, Any]:

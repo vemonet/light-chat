@@ -75,7 +75,8 @@ const chat = new Chat("chat", {
   themeSwitch: false, // button in the sidebar to switch between system, light and dark, the user choice is remembered
   attachments: true, // show the + button to attach files
   // MCP servers of the agent listed with their number of tools from a button in the toolbar, or the URL of a JSON
-  // object with a `mcpServers` list, e.g. "info" returning { mcpServers: [{ id: "string", url: "...", tools: 12 }] }
+  // object with a `mcpServers` list, e.g. "info" returning { mcpServers: [{ id: "string", url: "...", tools: 12 }] }.
+  // `tools` is the number of tools, or the list of the tools which is then counted
   mcpServers: [{ id: "string", url: "https://mcp.string-db.org/", tools: 12 }],
   history: true, // conversation history sidebar, false to disable, or your own HistoryStore
   sidebarOpen: false, // open the sidebar on first visit, then the user choice is remembered

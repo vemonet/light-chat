@@ -164,8 +164,8 @@ export interface McpServerInfo {
   id: string;
   /** Endpoint of the server, relative to the URL the list was fetched from */
   url?: string;
-  /** Number of tools, null when the server is unavailable */
-  tools?: number | null;
+  /** Number of tools, or the list of tools with their metadata, null when the server is unavailable */
+  tools?: number | unknown[] | null;
 }
 
 /** "auto" follows the OS preference */
