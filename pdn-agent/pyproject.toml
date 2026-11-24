@@ -12,6 +12,7 @@ dependencies = [
   "requests >=2.34.2",
   "uvicorn[standard] >=0.54.0",
   "pydantic-settings >=2.15.0",
+  "pyyaml>=6.0.3",
 ]
 
 [tool.uv.sources]

@@ -14,7 +14,7 @@ def chat(
     effort: str | None = None,
     timeout: int = 300,
 ) -> list[str | None]:
-    """Answer of the agent to one prompt, without the provenance sub-agent message, None if the run failed"""
+    """Answer of the agent to one prompt, None if the run failed"""
     # Model and effort picked as in the chat settings, the defaults of the server when not set
     forwarded = {k: v for k, v in {"model": model, "effort": effort}.items() if v}
     body = {
@@ -34,8 +34,7 @@ def chat(
             if not line or not line.startswith("data:"):
                 continue
             event = json.loads(line.removeprefix("data:"))
-            # Text of the provenance comes in a sub-agent message, it repeats the prompt and the tool results
-            if event["type"] == "TEXT_MESSAGE_CONTENT" and not event.get("subagentRunId"):
+            if event["type"] == "TEXT_MESSAGE_CONTENT":
                 answer += event["delta"]
             elif event["type"] == "RUN_ERROR":
                 return [None]

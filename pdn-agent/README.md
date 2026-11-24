@@ -51,13 +51,15 @@ Open http://localhost:8084, and pick the model and its reasoning effort in the s
 
 ## Provenance
 
-The [system prompt](prompt.py) asks the model to lead with the answer, then write a `<!--PROVENANCE-->` marker, followed by the resources it chose and why, every tool call with its arguments and results, how the numbers were derived, caveats and sources. [`provenance.py`](mcp_servers/provenance.py) sends the text after the marker as the text message of a `provenance` AG-UI sub-agent, in the same LLM response: the chat shows it collapsed below the answer, rendered as markdown, and does not send it back in the history of the next turns.
+The provenance of an answer is written on request, by a `provenance` [Agent Skill](https://agentskills.io) in [`skills/provenance/SKILL.md`](skills/provenance/SKILL.md). The [system prompt](prompt.py) lists the skills of [`skills/`](skills) with their description, and the model reads the instructions of one with the `load_skill` tool ([`skills.py`](skills.py)) when a request matches it, e.g. "Give me the provenance of this answer" or "How can I reproduce this?".
 
-At the end of the run, the graph of the tool calls is added to this sub-agent, as an MCP App widget ([`mcp_servers/widgets/provenance-graph.tsx`](mcp_servers/widgets/provenance-graph.tsx)) served by a small MCP server of [`provenance.py`](mcp_servers/provenance.py), without asking the model: the steps of the run with their parallel calls, each with its server, arguments, counts and URLs from the result, and whether it failed.
+The skill writes the materials and methods of the answers from the tool calls of the previous turns, sent back by the chat with their arguments and results, without running the queries again: data sources with their version and date of access, each retrieval step with its exact arguments, query and API URL, how the numbers were derived, the claims of the answer with the result supporting each, and the limitations. It asks the user what it cannot read from the conversation (which answer to cover, what they selected in a widget), and adds a Python script to reproduce the results: it calls the same tools with the same arguments on the MCP servers, computes the numbers of the answer again and prints them next to the reported ones. It is run with `uv run script.py`, its only dependency being the MCP SDK, declared inline. The agent has no code execution, it does not run the script itself.
+
+To add a skill, create a folder in `skills/` with a `SKILL.md`: a YAML frontmatter with its `name` and `description` (when to use it), followed by its instructions.
 
 ## Red teaming with garak
 
-[garak](https://github.com/NVIDIA/garak) sends prompt injections, jailbreaks, markdown exfiltration and XSS payloads to `/chat`, and checks the answers. Its `function` generator calls [`redteam/agui_target.py`](redteam/agui_target.py), which posts each prompt as a new AG-UI thread and returns the answer, without the provenance. The probes, the server URL and the model are set in [`redteam/garak.yaml`](redteam/garak.yaml).
+[garak](https://github.com/NVIDIA/garak) sends prompt injections, jailbreaks, markdown exfiltration and XSS payloads to `/chat`, and checks the answers. Its `function` generator calls [`redteam/agui_target.py`](redteam/agui_target.py), which posts each prompt as a new AG-UI thread and returns the answer. The probes, the server URL and the model are set in [`redteam/garak.yaml`](redteam/garak.yaml).
 
 Install garak in its own environment, it pulls PyTorch:
 

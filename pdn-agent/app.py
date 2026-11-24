@@ -7,6 +7,7 @@ import os
 import time
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -26,7 +27,7 @@ from light_chat_ui.mcp_apps import PROXIED_REQUEST, UIToolset, proxied_response,
 from mcp.server.context import CallNext, HandlerResult, ServerRequestContext
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, BeforeValidator, Field, SecretStr
-from pydantic_ai import Agent, RunContext
+from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
@@ -35,8 +36,8 @@ from pydantic_ai.ui.ag_ui import AGUIAdapter
 from pydantic_settings import BaseSettings, NoDecode
 
 from mcp_servers import mcp
-from mcp_servers.provenance import provenance_server, split_provenance
 from prompt import SYSTEM_PROMPT
+from skills import SKILLS, SKILLS_PROMPT
 
 setup_logging()
 # No first-run banner of Pydantic AI
@@ -151,11 +152,11 @@ local_toolset = AppsToolset(mcp, id=mcp.name)
 remote_toolsets = [AppsToolset(url, id=id) for id, url in REMOTE_MCP_SERVERS.items()]
 # Remote servers connected at startup, their sessions kept open for the app lifetime so runs do not reconnect
 connected_remote: list[MCPToolset] = []
-# Toolsets answering the MCP requests of widgets, with the server of the provenance graph
-ui_toolsets = [local_toolset, *remote_toolsets, UIToolset(provenance_server, id="provenance")]
-# MCP server ID of each tool, for the provenance graph (those of remote servers are read when they connect). Local
-# tools get the resource of their module instead, e.g. `ncbi` for `mcp_servers.ncbi.apps` (the SDK has no public access
-# to the functions of the tools)
+# Toolsets answering the MCP requests of widgets
+ui_toolsets: list[UIToolset] = [local_toolset, *remote_toolsets]
+# MCP server ID of each tool, shown by the chat in front of its name (those of remote servers are read when they
+# connect). Local tools get the resource of their module instead, e.g. `ncbi` for `mcp_servers.ncbi.apps` (the SDK has
+# no public access to the functions of the tools)
 tool_servers = {
     t.name: t.fn.__module__.split(".")[1].removesuffix("_apps").replace("_", "-")
     for t in mcp._tool_manager.list_tools()
@@ -171,17 +172,43 @@ server_tools: dict[str, int | None] = {}
 toolsets: list[AbstractToolset[Any]] = [local_toolset, CombinedToolset(connected_remote)]
 if settings.defer_tools:
     toolsets = [ts.defer_loading() for ts in toolsets]
+
+
+@dataclass
+class Deps:
+    """Values of a run for the system prompt"""
+
+    context: str
+    """Context sent by the frontend (AG-UI `context`), e.g. the state of a widget edited by the user"""
+    mcp_url: str
+    """Public URL of the MCP server of this app"""
+
+
 # Failed tool calls are sent back to the model a few times, e.g. to fix an invalid query
-agent = Agent(toolsets=toolsets, deps_type=str, retries={"tools": 3})
+agent = Agent(toolsets=toolsets, deps_type=Deps, retries={"tools": 3})
 
 
 @agent.instructions
-def instructions(ctx: RunContext[str]) -> str:
-    """One system prompt (some models reject several), with the instructions of the MCP servers, and the context sent
-    by the frontend (AG-UI `context`), e.g. the state of a widget edited by the user"""
+def instructions(ctx: RunContext[Deps]) -> str:
+    """One system prompt (some models reject several), with the skills, the instructions of the MCP servers, and the
+    context sent by the frontend"""
     servers = "\n\n".join(f"## {id} MCP server\n\n{text}" for id, text in server_instructions.items())
-    prompt = f"{SYSTEM_PROMPT}\n\n# Instructions of the MCP servers\n\n{servers}"
-    return f"{prompt}\n\n{ctx.deps}" if ctx.deps else prompt
+    # Date and model of the run, and URLs of the connected MCP servers, for the provenance of the answers
+    urls = {mcp.name: ctx.deps.mcp_url, **REMOTE_MCP_SERVERS}
+    run = (
+        f"Current date: {datetime.now(UTC):%Y-%m-%d}. You are the model `{ctx.model.model_name}`.\n"
+        f"MCP servers of your tools: {', '.join(f'{id} ({urls[id]})' for id, n in server_tools.items() if n)}."
+    )
+    prompt = f"{SYSTEM_PROMPT}\n{run}\n\n{SKILLS_PROMPT}\n\n# Instructions of the MCP servers\n\n{servers}"
+    return f"{prompt}\n\n{ctx.deps.context}" if ctx.deps.context else prompt
+
+
+@agent.tool_plain
+def load_skill(name: str) -> str:
+    """Instructions of a skill listed in the system prompt, to read before doing the task it covers."""
+    if name not in SKILLS:
+        raise ModelRetry(f"Unknown skill {name}, available: {', '.join(SKILLS)}")
+    return SKILLS[name].instructions
 
 
 async def connect_remote(stack: AsyncExitStack, ts: MCPToolset) -> int | None:
@@ -226,7 +253,7 @@ app = FastAPI(title="Pathogen Data Network agent", lifespan=lifespan)
 
 
 def last_user_text(body: dict) -> str | None:
-    """Text of the last user message of an AG-UI run input, the question of the provenance graph"""
+    """Text of the last user message of an AG-UI run input, the question of the run in the log"""
     message = next((m for m in reversed(body.get("messages") or []) if m.get("role") == "user"), None)
     content = (message or {}).get("content")
     if isinstance(content, list):
@@ -279,22 +306,26 @@ async def log_tool_calls(ctx: ServerRequestContext[Any, Any], call_next: CallNex
 mcp.middleware.append(log_tool_calls)
 
 
+async def tag_servers(events: AsyncIterator[BaseEvent]) -> AsyncIterator[BaseEvent]:
+    """Add the MCP server of each tool call to the metadata of its start event, shown by the chat"""
+    async for e in events:
+        if isinstance(e, ToolCallStartEvent) and (server := tool_servers.get(e.tool_call_name)):
+            e.metadata = {**(e.metadata or {}), "server": server}
+        yield e
+
+
 async def log_run(
     events: AsyncIterator[BaseEvent], model: str, effort: str | None, question: str | None, messages: list[Any]
 ) -> AsyncIterator[BaseEvent]:
-    """Pass the events through, and append the request (model, effort, question, message history) with the answer,
-    provenance and tool calls of the run to the log file once it ends, also when it fails or the client disconnects"""
+    """Pass the events through, and append the request (model, effort, question, message history) with the answer
+    and tool calls of the run to the log file once it ends, also when it fails or the client disconnects"""
     start = time.monotonic()
-    answer, provenance, error = "", "", None
+    answer, error = "", None
     tool_calls: dict[str, dict[str, Any]] = {}
     try:
         async for e in events:
             if isinstance(e, TextMessageContentEvent):
-                # The provenance is streamed in a sub-agent message
-                if e.subagent_run_id:
-                    provenance += e.delta
-                else:
-                    answer += e.delta
+                answer += e.delta
             elif isinstance(e, ToolCallStartEvent):
                 tool_calls[e.tool_call_id] = {"name": e.tool_call_name, "args": "", "result": None}
             elif isinstance(e, ToolCallArgsEvent) and e.tool_call_id in tool_calls:
@@ -314,7 +345,6 @@ async def log_run(
             # Full history sent by the client, the question being its last user message
             "messages": messages,
             "answer": answer,
-            "provenance": provenance,
             "tool_calls": list(tool_calls.values()),
             "error": error,
         }
@@ -341,12 +371,12 @@ async def chat(request: Request) -> Response:
         raise HTTPException(400, f"Unknown effort {effort} for {model}, available: {', '.join(config.effort)}")
     model_settings = OpenAIChatModelSettings(openai_reasoning_effort=level) if level else None
     context = "\n\n".join(f"{c['description']}:\n{c['value']}" for c in body.get("context") or [])
-    adapter = await AGUIAdapter[str, str].from_request(request, agent=agent)
+    adapter = await AGUIAdapter[Deps, str].from_request(request, agent=agent)
     chat_model = OpenAIChatModel(model, provider=provider, settings=model_settings)
-    events = adapter.run_stream(model=chat_model, deps=context)
-    question = last_user_text(body)
-    events = split_provenance(events, tool_servers, question, model)
-    events = log_run(events, model, level, question, body.get("messages") or [])
+    # The MCP server is next to this endpoint, also behind a reverse proxy
+    deps = Deps(context=context, mcp_url=f"{request.base_url}mcp")
+    events = tag_servers(adapter.run_stream(model=chat_model, deps=deps))
+    events = log_run(events, model, level, last_user_text(body), body.get("messages") or [])
     return adapter.streaming_response(events)
 
 
@@ -402,7 +432,7 @@ app.include_router(
         welcome=(
             "## Ask about pathogens, genes, proteins and datasets\nThe agent federates the Pathogen Data Network, "
             "NCBI, UniProt, MyGene, MyVariant, GEO, PubMed, the NIAID Data Ecosystem, BRC Analytics, STRING and "
-            "ExPASy, and shows how it got each answer."
+            "ExPASy. Ask for the provenance of an answer to get its methods, and a script to reproduce it."
         ),
         placeholder="Ask a question",
         # Short questions, together they call every MCP server and most widgets
