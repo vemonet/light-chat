@@ -1,6 +1,6 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import type { ChatController } from "../store.ts";
-import type { FilePart, Message } from "../types.ts";
+import type { Feedback, FilePart, Message } from "../types.ts";
 import { CheckIcon, CopyIcon, ThumbDownIcon, ThumbUpIcon } from "./icons.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 import { Blocks, copy, Elapsed, FileChip, formatDuration, toBlocks } from "./Parts.tsx";
@@ -16,6 +16,72 @@ const formatDate = (d: Date) => (d.toDateString() === new Date().toDateString() 
 const formatFull = (d: Date, endedAt?: number) =>
   `${day(d)} · ${time(d)}:${pad(d.getSeconds())}` + (endedAt ? ` in ${formatDuration(endedAt - d.getTime())}` : "");
 
+/** Modal dialog to add a comment to a rating, closed once sent, or by Cancel, Escape or a click outside */
+function FeedbackDialog(props: {
+  rating: Feedback["rating"];
+  send: (comment: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  let dialog!: HTMLDialogElement;
+  let form!: HTMLFormElement;
+  const [comment, setComment] = createSignal("");
+  const [sending, setSending] = createSignal(false);
+  const [error, setError] = createSignal<string>();
+  // Top layer: above full screen widgets, focus moved to the comment and kept inside
+  onMount(() => dialog.showModal());
+
+  const submit = async (e: SubmitEvent) => {
+    e.preventDefault();
+    setSending(true);
+    setError();
+    try {
+      await props.send(comment().trim());
+      dialog.close();
+    } catch (err) {
+      // Kept open with the comment, to try again
+      setError(err instanceof Error ? err.message : String(err));
+      setSending(false);
+    }
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      class="lc-feedback"
+      aria-label="Feedback"
+      onClose={() => props.onClose()}
+      // The backdrop is the dialog itself, its content is in the form
+      onPointerDown={(e) => e.target === dialog && dialog.close()}
+    >
+      <form ref={form} onSubmit={(e) => void submit(e)}>
+        <label class="lc-field">
+          <span class="lc-field-label">{props.rating === "up" ? "What did you like?" : "What went wrong?"}</span>
+          <textarea
+            rows="4"
+            placeholder="Optional comment"
+            value={comment()}
+            onInput={(e) => setComment(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && form.requestSubmit()}
+          />
+        </label>
+        <Show when={error()}>
+          <div class="lc-error">{error()}</div>
+        </Show>
+        <div class="lc-feedback-buttons">
+          <button type="button" class="lc-btn" onClick={() => dialog.close()}>
+            Cancel
+          </button>
+          <Tooltip label="Send feedback" shortcut="Mod+Enter">
+            <button type="submit" class="lc-btn lc-btn-primary" disabled={sending()}>
+              Send
+            </button>
+          </Tooltip>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
 export function MessageView(props: { message: Message; streaming: boolean; chat: ChatController }) {
   const m = () => props.message;
   const text = () =>
@@ -25,6 +91,11 @@ export function MessageView(props: { message: Message; streaming: boolean; chat:
       .trim();
   const files = () => m().parts.filter((p): p is FilePart => p.type === "file");
   const blocks = createMemo(() => toBlocks(m().parts));
+  // Rating picked while its feedback dialog is open
+  const [feedback, setFeedback] = createSignal<Feedback["rating"]>();
+  // With `onFeedback` the rating is set once sent with its comment, otherwise right away
+  const rate = (rating: Feedback["rating"]) =>
+    props.chat.options.onFeedback ? setFeedback(rating) : props.chat.rate(m().id, rating);
 
   return (
     <div class={`lc-msg lc-${m().role}`} data-id={m().id}>
@@ -77,7 +148,7 @@ export function MessageView(props: { message: Message; streaming: boolean; chat:
               <CheckIcon />
             </button>
           </Tooltip>
-          <Show when={m().role === "assistant" && props.chat.options.onRate}>
+          <Show when={m().role === "assistant" && (props.chat.options.onRate || props.chat.options.onFeedback)}>
             <Tooltip label="Good response">
               <button
                 type="button"
@@ -85,7 +156,7 @@ export function MessageView(props: { message: Message; streaming: boolean; chat:
                 classList={{ "lc-selected": m().rating === "up" }}
                 aria-label="Good response"
                 aria-pressed={m().rating === "up"}
-                onClick={() => props.chat.rate(m().id, "up")}
+                onClick={() => rate("up")}
               >
                 <ThumbUpIcon />
               </button>
@@ -97,7 +168,7 @@ export function MessageView(props: { message: Message; streaming: boolean; chat:
                 classList={{ "lc-selected": m().rating === "down" }}
                 aria-label="Bad response"
                 aria-pressed={m().rating === "down"}
-                onClick={() => props.chat.rate(m().id, "down")}
+                onClick={() => rate("down")}
               >
                 <ThumbDownIcon />
               </button>
@@ -109,6 +180,15 @@ export function MessageView(props: { message: Message; streaming: boolean; chat:
             </time>
           </Tooltip>
         </div>
+      </Show>
+      <Show when={feedback()}>
+        {(rating) => (
+          <FeedbackDialog
+            rating={rating()}
+            send={(comment) => props.chat.sendFeedback(m().id, rating(), comment)}
+            onClose={() => setFeedback()}
+          />
+        )}
       </Show>
     </div>
   );

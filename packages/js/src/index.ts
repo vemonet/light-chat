@@ -23,6 +23,7 @@ export type {
   ConnectorContext,
   Conversation,
   ConversationSummary,
+  Feedback,
   FilePart,
   HistoryStore,
   HttpConnectorOptions,

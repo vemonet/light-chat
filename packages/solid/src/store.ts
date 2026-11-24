@@ -8,6 +8,7 @@ import type {
   ChatEvent,
   ChatOptions,
   ChatSettings,
+  Feedback,
   FilePart,
   McpRequest,
   Message,
@@ -402,6 +403,20 @@ export function createChat(options: ChatOptions) {
     void persist(state.conversationId);
   }
 
+  /** Send a rating and its comment to `onFeedback`, the rating is kept on the message once it succeeded */
+  async function sendFeedback(id: string, rating: Feedback["rating"], comment: string) {
+    const conversationId = state.conversationId;
+    const { messages, model, effort } = unwrap(state.threads[conversationId]);
+    const i = messages.findIndex((m) => m.id === id);
+    if (i < 0) return;
+    await options.onFeedback?.({ rating, comment, message: messages[i], messages, conversationId, model, effort });
+    // The conversation may have been closed from code in the meantime
+    if (!state.threads[conversationId]) return;
+    setState("threads", conversationId, "messages", i, "rating", rating);
+    options.onRate?.(unwrap(state.threads[conversationId].messages[i]), rating);
+    void persist(conversationId);
+  }
+
   function setSetting<K extends keyof ChatSettings>(key: K, value: ChatSettings[K]) {
     setSettings(key, value);
     // Effort levels depend on the model, the current level is kept when the new model has it
@@ -510,6 +525,7 @@ export function createChat(options: ChatOptions) {
     stop,
     stopAll,
     rate,
+    sendFeedback,
     mcpRequest,
     setWidgetContext,
     setSetting,

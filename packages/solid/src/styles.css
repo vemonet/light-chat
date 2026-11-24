@@ -565,6 +565,88 @@
   fill-opacity: 0.25;
 }
 
+/* Feedback dialog: comment on a rating, modal centered in the top layer */
+.lc-feedback {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  padding: 0;
+  border: 1px solid var(--lc-border);
+  border-radius: var(--lc-radius);
+  background: var(--lc-input-bg);
+  color: var(--lc-fg);
+  box-shadow: 0 8px 28px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.4));
+}
+
+.lc-feedback::backdrop {
+  background: rgb(0 0 0 / 0.3);
+}
+
+.lc-feedback form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.lc-feedback textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--lc-border);
+  border-radius: 8px;
+  outline: 0;
+  resize: vertical;
+  background: var(--lc-bg);
+  color: inherit;
+  font: inherit;
+  /* 16px avoids iOS zoom on focus */
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.lc-feedback textarea:focus {
+  border-color: var(--lc-border-strong);
+}
+
+.lc-feedback-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Text buttons of dialogs */
+.lc-root .lc-btn {
+  padding: 4px 12px;
+  border: 1px solid var(--lc-border);
+  border-radius: 8px;
+  font-size: 14px;
+  transition: background 0.15s;
+}
+
+.lc-root .lc-btn:hover:not(:disabled) {
+  background: var(--lc-hover);
+}
+
+.lc-root .lc-btn-primary,
+.lc-root .lc-btn-primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--lc-accent);
+  color: var(--lc-bg);
+}
+
+.lc-root .lc-btn-primary:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.lc-root .lc-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (min-width: 601px) {
+  .lc-feedback textarea {
+    font-size: 14px;
+  }
+}
+
 /* Copy buttons (message and code block) show a check while `data-copied` is set */
 .lc-copy svg + svg,
 .lc-code-copy svg + svg,

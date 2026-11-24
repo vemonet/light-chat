@@ -662,6 +662,53 @@ test("ratings toggle and are reported to onRate", async () => {
   expect(chat.messages[1].rating).toBe("down");
 });
 
+test("feedback is sent with its comment and the conversation to onFeedback", async () => {
+  const onFeedback = vi.fn();
+  const chat = mount({ connector: replying(text("Rated answer")).connector, onFeedback });
+  await chat.send("hi");
+  const dialog = page.getByRole("dialog", { name: "Feedback" });
+  const down = ui().getByRole("button", { name: "Bad response" });
+
+  // Closing the dialog without sending leaves the message unrated
+  await down.click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(chat.messages[1].rating).toBeUndefined();
+
+  await down.click();
+  await dialog.getByRole("textbox").fill("  Wrong city ");
+  await dialog.getByRole("button", { name: "Send" }).click();
+  await expect.element(down).toHaveAttribute("aria-pressed", "true");
+  expect(onFeedback).toHaveBeenCalledExactlyOnceWith({
+    rating: "down",
+    comment: "Wrong city",
+    message: expect.objectContaining({ id: chat.messages[1].id, role: "assistant" }),
+    messages: [expect.objectContaining({ role: "user" }), expect.objectContaining({ role: "assistant" })],
+    conversationId: chat.conversationId,
+    model: undefined,
+    effort: undefined,
+  });
+});
+
+test("feedback dialog stays open with the error when onFeedback fails", async () => {
+  const onFeedback = vi.fn().mockRejectedValueOnce(new Error("Feedback not sent: 500"));
+  const chat = mount({ connector: replying(text("Rated answer")).connector, onFeedback });
+  await chat.send("hi");
+  const dialog = page.getByRole("dialog", { name: "Feedback" });
+
+  await ui().getByRole("button", { name: "Good response" }).click();
+  await dialog.getByRole("textbox").fill("Nice");
+  await dialog.getByRole("button", { name: "Send" }).click();
+  await expect.element(dialog.getByText("Feedback not sent: 500")).toBeVisible();
+  expect(chat.messages[1].rating).toBeUndefined();
+
+  // Sent again with the comment kept
+  await dialog.getByRole("button", { name: "Send" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(chat.messages[1].rating).toBe("up");
+  expect(onFeedback).toHaveBeenLastCalledWith(expect.objectContaining({ rating: "up", comment: "Nice" }));
+});
+
 test("rating buttons are hidden without onRate", async () => {
   const chat = mount({ connector: replying(text("answer")).connector });
   await chat.send("hi");

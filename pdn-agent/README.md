@@ -20,6 +20,7 @@ FastAPI app federating biological data resources through MCP servers, for light-
 
 - `/chat`: AG-UI endpoint, a Pydantic AI agent using the MCP server of the app, called in-process, and the public MCP servers of [STRING](https://mcp.string-db.org), [ExPASy](https://chat.expasy.org/mcp) (SPARQL over SIB resources, and the UniProt tools and widgets), and [BRC Analytics](https://brc-analytics.org/api/v1/mcp/).
 - `/info`: models available for `/chat` with their effort levels, and the MCP servers of the agent with their number of tools as read at startup
+- `/feedback`: thumbs up/down given to an answer in the chat UI, with the comment of the user and the whole conversation, appended to `data/feedback_logs.jsonl`
 - `/`: chat UI from the [`light-chat-ui` Python package](../packages/python/README.md)
 
 > [!NOTE]

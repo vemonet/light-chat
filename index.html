@@ -91,7 +91,8 @@
           ],
           welcome:
             "## How can I help you today?\nAsk anything, the local mock answers with reasoning, a tool call and markdown.",
-          onRate: (message, rating) => console.log("rated", rating, message),
+          // Thumbs open a dialog to add a comment, a real app would post it to its API
+          onFeedback: (feedback) => console.log("feedback", feedback.rating, feedback.comment, feedback),
         });
       }
 

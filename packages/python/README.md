@@ -19,6 +19,8 @@ app.include_router(
         url="chat",
         title="My agent",
         favicon="favicon.ico",
+        # Optional, thumbs up/down under the answers, posted with a comment and the conversation to this URL
+        feedback_url="feedback",
         # Other keyword arguments are passed as options of the JS `Chat`
         welcome="## How can I help you today?",
         examples=["What can you do?"],
@@ -28,6 +30,25 @@ app.include_router(
 ```
 
 The script is served next to the page: `/light-chat.js` for a page at `/`, `/ui/light-chat.js` for a page at `/ui/`.
+
+## Feedback
+
+With `feedback_url`, thumbs up/down buttons under each answer open a dialog to add a comment. The feedback is posted as JSON to this URL, relative to the page, and the dialog shows an error when the response is not successful. Add the endpoint to your app, e.g. to append each feedback to a JSONL file:
+
+```python
+import json
+from typing import Any
+
+from fastapi import Body
+
+
+@app.post("/feedback", status_code=204)
+async def feedback(body: dict[str, Any] = Body()) -> None:
+    # `rating` ("up" or "down"), `comment`, the rated `message`, all the `messages` of the conversation,
+    # `conversationId`, and the `model` and `effort` of its last message
+    with open("feedback.jsonl", "a") as f:
+        f.write(json.dumps(body) + "\n")
+```
 
 ## Tool UIs of MCP servers
 

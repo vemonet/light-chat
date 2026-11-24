@@ -162,15 +162,20 @@ test("conversations are kept in the history across reloads", async () => {
   expect(await sidebar.locator(".lc-conversation-title").allInnerTexts()).toEqual(["First conversation"]);
 });
 
-test("answers can be rated and code blocks copied", async () => {
-  const rated: string[] = [];
-  page.on("console", (m) => m.text().startsWith("rated") && rated.push(m.text()));
+test("answers can be rated with a comment and code blocks copied", async () => {
+  const sent: string[] = [];
+  page.on("console", (m) => m.text().startsWith("feedback") && sent.push(m.text()));
   await ask("Rate me");
 
+  // The thumb opens the feedback dialog, the rating is set once sent
   await answer().hover();
   await answer().getByRole("button", { name: "Good response" }).click();
+  const dialog = page.getByRole("dialog", { name: "Feedback" });
+  await dialog.getByRole("textbox").fill("Clear answer");
+  await dialog.getByRole("button", { name: "Send" }).click();
+  await dialog.waitFor({ state: "detached" });
   expect(await answer().getByRole("button", { name: "Good response" }).getAttribute("aria-pressed")).toBe("true");
-  await expect.poll(() => rated).toEqual([expect.stringMatching(/^rated up/)]);
+  await expect.poll(() => sent).toEqual([expect.stringMatching(/^feedback up Clear answer/)]);
 
   await answer().locator(".lc-code").hover();
   await answer().locator(".lc-code-copy").click();

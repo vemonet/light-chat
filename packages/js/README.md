@@ -15,7 +15,7 @@ new Chat("chat", { url: "/agent" });
 - File attachments (button or paste), sent as multimodal content
 - Optional settings in the toolbar under the input box (model, effort, API key), saved in localStorage
 - Markdown rendered with [marked](https://marked.js.org), sanitized with [DOMPurify](https://github.com/cure53/DOMPurify), code highlighted with [highlight.js](https://highlightjs.org) (common languages and SPARQL)
-- Copy, date/time and optional thumbs up/down rating under each message
+- Copy, date/time and optional thumbs up/down rating under each message, with a dialog to send a comment
 - Light/dark theme through the standard CSS `color-scheme` and `light-dark()`
 - Works on desktop and mobile, zero runtime dependencies (Solid, marked, DOMPurify and highlight.js are bundled), ~79 kB gzipped
 - Also available as a SolidJS component: [`@vemonet/light-chat-solid`](../solid/README.md)
@@ -87,6 +87,12 @@ const chat = new Chat("chat", {
     apiKey: true, // API key input
   },
   onRate: (message, rating) => console.log(rating, message), // shows thumbs up/down, rating is "up" | "down" | null
+  // shows thumbs up/down opening a dialog to add a comment, called when sent with { rating, comment, message,
+  // messages (whole conversation), conversationId, model, effort }. The dialog shows the error if it throws
+  onFeedback: async (feedback) => {
+    const res = await fetch("feedback", { method: "POST", body: JSON.stringify(feedback) });
+    if (!res.ok) throw new Error(`Feedback not sent: ${res.status}`);
+  },
   onError: (error) => console.error(error),
 });
 

@@ -87,6 +87,21 @@ export interface Message {
   state?: unknown;
 }
 
+/** Rating of an assistant message with the comment typed by the user, given to `onFeedback` */
+export interface Feedback {
+  rating: Exclude<Rating, null>;
+  /** Empty when the user sent the rating without comment */
+  comment: string;
+  /** Rated assistant message */
+  message: Message;
+  /** Whole conversation, the rated message included */
+  messages: Message[];
+  conversationId: string;
+  /** Model and effort of the last message sent in the conversation */
+  model?: string;
+  effort?: string;
+}
+
 /**
  * Normalized stream events, every connector converts its backend stream to these.
  * `subagent` is the id of the sub-agent run the event comes from, unset for the main agent.
@@ -204,7 +219,12 @@ export interface ChatOptions {
     /** How the effort level of the picked model is added to the request. Default defined by the connector */
     effort?: { apply?: ApplySetting };
   };
-  /** Enables thumbs up/down buttons under assistant messages */
+  /** Enables thumbs up/down buttons under assistant messages, called when a rating changes */
   onRate?: (message: Message, rating: Rating) => void;
+  /**
+   * Enables the thumbs up/down buttons, opening a dialog to add a comment to the rating. Called when the user sends
+   * it, with the whole conversation, e.g. to post it to your API. The dialog shows the error when it throws or rejects
+   */
+  onFeedback?: (feedback: Feedback) => void | Promise<void>;
   onError?: (error: Error) => void;
 }

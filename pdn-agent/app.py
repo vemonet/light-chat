@@ -116,6 +116,8 @@ class Settings(BaseSettings):
     # JSONL file where each call to a tool of the local MCP server is appended with its result, from the agent or
     # from MCP clients on `/mcp`
     mcp_log_file: Path = Path("data/mcp_logs.jsonl")
+    # JSONL file where each feedback sent from the chat UI is appended, with its conversation
+    feedback_log_file: Path = Path("data/feedback_logs.jsonl")
     # Hide the MCP tools from the model until it finds them with the `search_tools` tool, instead of sending them all
     defer_tools: bool = True
 
@@ -348,6 +350,26 @@ async def chat(request: Request) -> Response:
     return adapter.streaming_response(events)
 
 
+class Feedback(BaseModel):
+    """Rating of an answer with the comment of the user, sent by the chat UI (`onFeedback` of light-chat)"""
+
+    rating: Literal["up", "down"]
+    comment: str = ""
+    conversation_id: str | None = Field(None, alias="conversationId")
+    # Model and effort of the last message sent in the conversation
+    model: str | None = None
+    effort: str | None = None
+    # Rated answer, and the whole conversation it is part of, as light-chat messages (`id`, `role`, `parts`...)
+    message: dict[str, Any]
+    messages: list[dict[str, Any]]
+
+
+@app.post("/feedback", status_code=204)
+async def feedback(body: Feedback) -> None:
+    """Append the feedback of a user on an answer, with the whole conversation, to the feedback log file"""
+    append_log(settings.feedback_log_file, {"timestamp": datetime.now(UTC).isoformat(), **body.model_dump()})
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon() -> FileResponse:
     return FileResponse(Path(__file__).parent / "static" / "favicon.png", media_type="image/png")
@@ -371,6 +393,8 @@ app.include_router(
         url="chat",
         title="Pathogen Data Network agent",
         favicon="favicon.ico",
+        # Thumbs up/down under the answers, posted with a comment and the conversation to `/feedback`
+        feedback_url="feedback",
         settings={"models": [m.model_dump(by_alias=True, exclude_none=True) for m in settings.models]},
         # MCP servers with their number of tools, listed from a button in the toolbar
         mcpServers="info",
