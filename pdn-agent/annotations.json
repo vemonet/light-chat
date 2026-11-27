@@ -4,6 +4,7 @@
       "description": "The tool queries the European Nucleotide Archive (ENA) through BRC Analytics' own proxy to list raw sequencing runs held for an organism, identified by its NCBI Taxonomy id. It returns run records with study, sample and experiment accessions, library strategy, read counts, instrument, dates, the FASTQ download paths as ENA returns them (fastq_ftp) and working download URLs (fastq_https), plus total_in_ena, the true number of runs ENA holds for that taxon. It is used to inventory raw sequencing data for an organism and to obtain download links, and unlike the federated search_ena tool it is not capped at 50 results and reports the real total. Inputs are the taxonomy id plus limit (1-1000, default 50) and offset for paging.",
       "keywords": ["ENA", "BRC Analytics", "raw sequencing runs", "taxonomy id", "NCBI Taxonomy", "FASTQ download", "run accession", "organism", "ENA proxy", "sequencing metadata"],
       "topics": [
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
         {"id": "edam:topic_3168", "label": "Sequencing"}
       ],
       "formats": [],
@@ -48,7 +49,9 @@
       "description": "Looks up a single ENA or SRA sequencing study by accession, accepting either a BioProject (PRJEB…, PRJNA…) or a secondary study accession (ERP…, SRP…), and returns the study title, first-public date and run count. For each sequencing run it reports the run accession, organism, library strategy and an HTTPS link to download the FASTQ files. It is used to inspect what sequencing runs and organisms a given project actually contains.",
       "keywords": ["ENA", "SRA", "BioProject", "study accession", "sequencing runs", "FASTQ", "library strategy", "run accession", "organism", "INSDC"],
       "topics": [
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"}
       ],
       "formats": [],
       "inputs": [
@@ -73,7 +76,9 @@
     "brc_federation_status": {
       "description": "Checks the availability of BRC Analytics' federated public MCP server. It returns the live service version and health status, together with the known limitations of the 12 federated tools, so an agent can route around upstream failures instead of treating an error message as a scientific result. It takes no arguments and is used before relying on federated BRC tools or to explain unexpected errors.",
       "keywords": ["BRC Analytics", "MCP server", "federation", "service health", "service status", "version", "tool limitations", "error routing"],
-      "topics": [],
+      "topics": [
+        {"id": "edam:topic_0605", "label": "Informatics"}
+      ],
       "formats": [],
       "inputs": [],
       "outputs": [
@@ -104,7 +109,9 @@
       "keywords": ["GEO", "gene expression", "transcriptomics", "RNA-seq", "microarray", "NCBI", "GEO Series", "expression profiling", "organism", "Escherichia coli"],
       "topics": [
         {"id": "edam:topic_0203", "label": "Gene expression"},
-        {"id": "edam:topic_3308", "label": "Transcriptomics"}
+        {"id": "edam:topic_3308", "label": "Transcriptomics"},
+        {"id": "edam:topic_3170", "label": "RNA-Seq"},
+        {"id": "edam:topic_3518", "label": "Microarray experiment"}
       ],
       "formats": [],
       "inputs": [
@@ -126,8 +133,7 @@
       "description": "Fetches a single GEO record from NCBI for a Series (GSE), Platform (GPL), Sample (GSM), curated DataSet (GDS) or raw gds UID, and verifies the record returned against the accession requested. It returns the study metadata -- title, summary, taxon, experiment type, platform, samples, BioProject and PubMed links -- plus supplementary_files with the real download URLs and sizes. Used to learn about a GEO study and to locate the files that hold its processed expression values.",
       "keywords": ["GEO", "gene expression", "accession", "study metadata", "supplementary files", "samples", "taxon", "PubMed", "FTP download", "microarray"],
       "topics": [
-        {"id": "edam:topic_0203", "label": "Gene expression"},
-        {"id": "edam:topic_3308", "label": "Transcriptomics"}
+        {"id": "edam:topic_0203", "label": "Gene expression"}
       ],
       "formats": [],
       "inputs": [
@@ -152,8 +158,10 @@
       "description": "Counts sequenced pathogen samples held in a LAPIS pathogen-data service for one named organism, returning either a single total or counts grouped by metadata fields such as country or lineage. Optional field, mutation and advanced-query filters, a latest-version switch and ordering/limits let the caller restrict and arrange the counts; counts measure sequencing effort, not infection incidence. The tool retrieves and aggregates sequence records and organism metadata, and returns structured records giving the group value(s) together with the number of samples.",
       "keywords": ["LAPIS", "pathogen genomic surveillance", "sample counts", "aggregation query", "group by field", "sequencing effort", "lineage", "mutation filter", "SARS-CoV-2", "mpox"],
       "topics": [
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
         {"id": "edam:topic_0781", "label": "Virology"},
-        {"id": "edam:topic_3305", "label": "Public health and epidemiology"}
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0199", "label": "Genetic variation"}
       ],
       "formats": [],
       "inputs": [
@@ -168,8 +176,8 @@
       "description": "Describes one organism hosted on a LAPIS instance (Pathoplexus, CoV-Spectrum, etc.): the fields available for filtering, the genes and segments it defines, and its filter syntax. Returns the organism's field list (optionally narrowed by a text search) together with its genes and segments, so callers know which fields exist and how to name them before filtering or grouping. Intended to be called before any filter or group query, since each organism names its fields differently (e.g. sampleCollectionDate vs date).",
       "keywords": ["LAPIS", "Pathoplexus", "CoV-Spectrum", "organism metadata", "filter fields", "genes", "segments", "filter syntax", "genomic epidemiology"],
       "topics": [
-        {"id": "edam:topic_0781", "label": "Virology"},
-        {"id": "edam:topic_3071", "label": "Biological databases"}
+        {"id": "edam:topic_0622", "label": "Genomics"},
+        {"id": "edam:topic_0781", "label": "Virology"}
       ],
       "formats": [],
       "inputs": [
@@ -189,8 +197,10 @@
       "description": "Queries the LAPIS API for insertions found in the sequences of a given organism. Because lapis_get_mutations covers only substitutions and deletions, this tool returns insertion variants (e.g. ins_22204:GAGCCAGAA) together with how many sequences carry each, optionally restricted to one gene or segment and to nucleotide or amino-acid sequences. No coverage or proportion is reported for insertions, so results are counts only.",
       "keywords": ["LAPIS", "insertions", "sequence variants", "genomic surveillance", "organism", "nucleotide", "amino acid", "SARS-CoV-2", "mpox"],
       "topics": [
+        {"id": "edam:topic_0199", "label": "Genetic variation"},
+        {"id": "edam:topic_3120", "label": "Protein variants"},
         {"id": "edam:topic_0781", "label": "Virology"},
-        {"id": "edam:topic_0199", "label": "Genetic variation"}
+        {"id": "edam:topic_0080", "label": "Sequence analysis"}
       ],
       "formats": [],
       "inputs": [
@@ -208,8 +218,12 @@
       "description": "Lists the substitutions and deletions observed in the sequences of one organism (e.g. named from lapis_list_organisms such as \"sars-cov-2\"), for amino-acid changes within genes or for nucleotide sequences. Each mutation is reported as <gene or segment>:<from><position><to> (a \"-\" marks a deletion); the caller can restrict to one gene or segment, apply sample filters, set a minimum proportion of sequences carrying the mutation, return only the latest sequence version, order results by proportion or position, and cap the number of mutations returned (default 50, max 500). Insertions are not covered and are fetched with lapis_get_insertions, and the tool is used to survey common or rare variants in a pathogen population.",
       "keywords": ["LAPIS", "mutation", "substitution", "deletion", "sequence variant", "genomic epidemiology", "organism", "SARS-CoV-2", "amino acid change", "nucleotide mutation"],
       "topics": [
+        {"id": "edam:topic_0199", "label": "Genetic variation"},
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_0781", "label": "Virology"},
-        {"id": "edam:topic_0199", "label": "Genetic variation"}
+        {"id": "edam:topic_0622", "label": "Genomics"},
+        {"id": "edam:topic_0080", "label": "Sequence analysis"}
       ],
       "formats": [],
       "inputs": [
@@ -227,9 +241,11 @@
       "description": "Queries a LAPIS pathogen-sequence instance to track named mutations over time, so that growing or fading variants can be spotted. For each mutation and each period in the given date range it returns the sequences that carry the mutation, the sequences that cover its position, and the proportion between them (a rising proportion indicating a spreading variant). Inputs are an organism name (from lapis_list_organisms), a sequence type (nucleotide or amino_acid), the list of mutations to track, a start and end date, an interval (month, quarter or year), plus optional filters, a latest-version-only flag and a date field.",
       "keywords": ["LAPIS", "mutation tracking", "variant frequency", "genomic surveillance", "SARS-CoV-2", "time series", "amino acid substitution", "nucleotide mutation", "pathogen sequences"],
       "topics": [
-        {"id": "edam:topic_0781", "label": "Virology"},
         {"id": "edam:topic_0199", "label": "Genetic variation"},
-        {"id": "edam:topic_3305", "label": "Public health and epidemiology"}
+        {"id": "edam:topic_0781", "label": "Virology"},
+        {"id": "edam:topic_3945", "label": "Molecular evolution"},
+        {"id": "edam:topic_3305", "label": "Public health and epidemiology"},
+        {"id": "edam:topic_3796", "label": "Population genomics"}
       ],
       "formats": [],
       "inputs": [
@@ -246,8 +262,11 @@
       "description": "Fetches individual sample records for one organism (e.g. \"mpox\", \"measles\") from the Pathoplexus/LAPIS database via the pdn server. The caller names the organism and the record fields to return (for example geoLocCountry or sampleCollectionDate), and each returned record also carries its accession and, for Pathoplexus records, a data_use_terms block that must be respected on reuse. Records can be filtered, sorted (order_by/descending), restricted to the latest version, and paged with limit/offset (max 100 per call). It is meant for retrieving full sample details when only counts are needed from lapis_aggregate_samples.",
       "keywords": ["Pathoplexus", "LAPIS", "sample metadata", "organism", "accession", "data use terms", "record fields", "filters", "pagination", "sequence records"],
       "topics": [
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
         {"id": "edam:topic_0781", "label": "Virology"},
-        {"id": "edam:topic_3305", "label": "Public health and epidemiology"}
+        {"id": "edam:topic_0622", "label": "Genomics"},
+        {"id": "edam:topic_3305", "label": "Public health and epidemiology"},
+        {"id": "edam:topic_3324", "label": "Infectious disease"}
       ],
       "formats": [],
       "inputs": [
@@ -266,8 +285,10 @@
       "description": "Queries the Pathoplexus/LAPIS sequence resource for the sequences of a single named organism and returns them as FASTA records, either unaligned nucleotide, aligned nucleotide, or aligned amino-acid for a chosen gene. The caller supplies an organism name, an alignment mode, an optional gene_or_segment (required for amino-acid alignment), filters, a latest_version_only flag and a record limit (default 5, max 50); the response is capped at 50,000 characters and reports when that budget truncates the list. Each Pathoplexus sequence is accompanied by a data_use_terms block that must be kept with it, and the tool is used to obtain sequences for local analysis.",
       "keywords": ["sequence retrieval", "FASTA", "nucleotide sequence", "amino acid sequence", "alignment", "organism", "gene or segment", "Pathoplexus", "LAPIS"],
       "topics": [
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_0781", "label": "Virology"},
-        {"id": "edam:topic_0077", "label": "Nucleic acids"}
+        {"id": "edam:topic_0622", "label": "Genomics"}
       ],
       "formats": [
         {"id": "edam:format_1929", "label": "FASTA"}
@@ -288,8 +309,9 @@
       "description": "Lists the organisms available for querying through the LAPIS tools, grouped by source database. It covers human viral pathogens in Pathoplexus, influenza lineages and dengue serotypes in GenSpectrum Loculus, and SARS-CoV-2 data in CoV-Spectrum. This is used to discover which pathogens or lineages can be queried.",
       "keywords": ["LAPIS", "Pathoplexus", "GenSpectrum Loculus", "CoV-Spectrum", "organisms", "viral pathogens", "influenza", "dengue", "SARS-CoV-2", "databases"],
       "topics": [
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
         {"id": "edam:topic_0781", "label": "Virology"},
-        {"id": "edam:topic_3305", "label": "Public health and epidemiology"}
+        {"id": "edam:topic_3324", "label": "Infectious disease"}
       ],
       "formats": [],
       "inputs": [],
@@ -303,6 +325,8 @@
       "description": "This tool from the pdn MCP server describes the schema of MyGene.info gene documents, returning the full set of database fields with their data type and whether they are indexed, the species names MyGene accepts, the values of type_of_gene, and the query syntax. An optional case-insensitive substring (field_search) restricts the listed fields to names containing that text; without it all 366 fields are listed. It is intended to be called before filtering, faceting, or naming fields, because an unknown field name silently returns nothing rather than an error.",
       "keywords": ["mygene", "MyGene.info", "gene annotation fields", "query syntax", "species names", "type_of_gene", "field schema", "database field index"],
       "topics": [
+        {"id": "edam:topic_3053", "label": "Genetics"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
         {"id": "edam:topic_0622", "label": "Genomics"},
         {"id": "edam:topic_3071", "label": "Biological databases"}
       ],
@@ -318,7 +342,10 @@
       "description": "This tool queries the mygene.info gene annotation service to count genes matching a query, grouped by the distinct values of a chosen field (for example taxid, type_of_gene, or GO identifiers). It returns each facet value with its gene count, the number of matching genes outside the returned values, and the API call used. It supports \"how many\" and \"which\" questions, such as which species a gene query reaches, how many human genes are non-coding, or which molecular functions are most annotated.",
       "keywords": ["mygene", "gene", "facet counts", "taxon", "species", "type of gene", "GO annotation", "query", "non-coding genes", "gene annotation"],
       "topics": [
-        {"id": "edam:topic_0622", "label": "Genomics"}
+        {"id": "edam:topic_3053", "label": "Genetics"},
+        {"id": "edam:topic_0622", "label": "Genomics"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
+        {"id": "edam:topic_0089", "label": "Ontology and terminology"}
       ],
       "formats": [],
       "inputs": [
@@ -335,7 +362,10 @@
       "keywords": ["MyGene.info", "gene annotation", "Entrez gene id", "Ensembl gene id", "Gene Ontology", "pathways", "orthologs", "gene literature", "gene sections", "gene report"],
       "topics": [
         {"id": "edam:topic_0622", "label": "Genomics"},
-        {"id": "edam:topic_1775", "label": "Function analysis"}
+        {"id": "edam:topic_0089", "label": "Ontology and terminology"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0623", "label": "Gene and protein families"},
+        {"id": "edam:topic_0199", "label": "Genetic variation"}
       ],
       "formats": [],
       "inputs": [
@@ -388,6 +418,7 @@
       "description": "Runs a raw query against MyGene.info using Elasticsearch query_string syntax. It accepts a query, optional returned fields, pagination, sort field, and species filter, and returns the unshaped API response plus the API call. It is intended for complex gene queries that combine existence checks, ranges, and nested boolean groups.",
       "keywords": ["MyGene.info", "gene annotation", "Elasticsearch query", "gene search", "Entrez Gene", "NCBI taxonomy", "species filter", "raw query"],
       "topics": [
+        {"id": "edam:topic_3053", "label": "Genetics"},
         {"id": "edam:topic_0622", "label": "Genomics"}
       ],
       "formats": [],
@@ -410,7 +441,9 @@
       "description": "The tool searches the MyGene.info gene annotation resource for gene records matching a symbol, name, alias, accession or free-text query, optionally limited to one or more species and to a single gene type. It returns ranked gene hits with their identifiers and outbound links to NCBI Gene and Ensembl, plus the total number of matches and a taxid breakdown of those hits. It is used to locate a gene (e.g. CDK2) in a chosen organism, to find its orthologs across species, and to count genes of a given type in a species.",
       "keywords": ["mygene", "gene search", "gene symbol", "Entrez Gene", "Ensembl gene", "NCBI taxonomy", "orthologs", "gene annotation"],
       "topics": [
-        {"id": "edam:topic_0622", "label": "Genomics"}
+        {"id": "edam:topic_0622", "label": "Genomics"},
+        {"id": "edam:topic_3053", "label": "Genetics"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"}
       ],
       "formats": [],
       "inputs": [
@@ -437,7 +470,7 @@
       "keywords": ["MyVariant.info", "variant annotation", "field description", "query syntax", "ClinVar", "gnomAD", "CADD", "identifier format", "document schema"],
       "topics": [
         {"id": "edam:topic_0199", "label": "Genetic variation"},
-        {"id": "edam:topic_3071", "label": "Biological databases"}
+        {"id": "edam:topic_3053", "label": "Genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -452,7 +485,9 @@
       "description": "Facets a MyVariant.info query, counting variant records by the distinct values of one indexed field (for example dbNSFP gene name, PolyPhen-2 prediction, or CADD phred score). The query is scoped by a gene or chromosome clause, optionally against hg19 or hg38, and the tool returns up to a requested number of field values with the number of variants carrying each value. It is used to summarise the composition of a variant set, such as the PolyPhen-2 breakdown of variants in a gene or the genes with the most predicted-damaging missense variants.",
       "keywords": ["MyVariant.info", "variant annotation", "facet counts", "dbNSFP", "PolyPhen-2", "CADD", "gene", "chromosome", "hg19", "hg38"],
       "topics": [
-        {"id": "edam:topic_0199", "label": "Genetic variation"}
+        {"id": "edam:topic_0199", "label": "Genetic variation"},
+        {"id": "edam:topic_0625", "label": "Genotype and phenotype"},
+        {"id": "edam:topic_3053", "label": "Genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -470,7 +505,8 @@
       "keywords": ["MyVariant.info", "variant annotation", "HGVS", "dbSNP", "ClinVar", "CIViC", "gnomAD", "CADD", "dbNSFP"],
       "topics": [
         {"id": "edam:topic_0199", "label": "Genetic variation"},
-        {"id": "edam:topic_3574", "label": "Human genetics"}
+        {"id": "edam:topic_0625", "label": "Genotype and phenotype"},
+        {"id": "edam:topic_3053", "label": "Genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -497,7 +533,8 @@
       "keywords": ["MyVariant.info", "variant identifier mapping", "dbSNP rsID", "ClinVar", "HGVS", "genomic coordinates", "genome assembly", "CADD score", "clinical significance", "variant annotation"],
       "topics": [
         {"id": "edam:topic_0199", "label": "Genetic variation"},
-        {"id": "edam:topic_3345", "label": "Data identity and mapping"}
+        {"id": "edam:topic_3345", "label": "Data identity and mapping"},
+        {"id": "edam:topic_3053", "label": "Genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -522,7 +559,9 @@
       "description": "Escapes the shaping applied by the other MyVariant tools and sends a raw Elasticsearch query_string query to MyVariant.info, returning variant records (hits) without any post-processing or provenance links. The caller picks the query string, the fields to return (or \"all\" for the full variant document), the page size and offset, an optional sort field, and the genome assembly (hg19 by default, or hg38); field names and quoted HGVS values are not validated, so any indexed variant annotation field, such as cadd.phred or civic, can be used. It is intended for annotation queries that the validated search tool cannot express, e.g. combining a numeric range with an existence check, and returns the requested fields per variant, by default chromosome, VCF allele string, dbSNP rsid and ClinVar clinical significance.",
       "keywords": ["MyVariant.info", "variant annotation", "dbSNP rsid", "ClinVar clinical significance", "CADD phred", "Elasticsearch query_string", "HGVS", "genome assembly hg19/hg38", "variant document", "raw query"],
       "topics": [
-        {"id": "edam:topic_0199", "label": "Genetic variation"}
+        {"id": "edam:topic_0199", "label": "Genetic variation"},
+        {"id": "edam:topic_2885", "label": "DNA polymorphism"},
+        {"id": "edam:topic_3053", "label": "Genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -544,8 +583,9 @@
       "keywords": ["MyVariant.info", "variant", "dbSNP", "rsid", "ClinVar", "clinical significance", "CADD", "gene", "chromosome", "hg19/hg38"],
       "topics": [
         {"id": "edam:topic_0199", "label": "Genetic variation"},
-        {"id": "edam:topic_3574", "label": "Human genetics"},
-        {"id": "edam:topic_0625", "label": "Genotype and phenotype"}
+        {"id": "edam:topic_0625", "label": "Genotype and phenotype"},
+        {"id": "edam:topic_3053", "label": "Genetics"},
+        {"id": "edam:topic_3574", "label": "Human genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -600,7 +640,9 @@
       "keywords": ["BioProject", "NCBI", "sequencing project", "project metadata", "organism", "submitting organization", "data types", "PRJNA accession", "SRA"],
       "topics": [
         {"id": "edam:topic_0622", "label": "Genomics"},
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
+        {"id": "edam:topic_0219", "label": "Data submission, annotation and curation"}
       ],
       "formats": [],
       "inputs": [
@@ -618,7 +660,9 @@
       "description": "Queries the NCBI BioSample database to retrieve the biological source metadata of BioSample records identified by their numeric UIDs. It returns submitter-supplied sample attributes such as the host organism, isolation source, collection date and geographic location. It is used to obtain provenance and contextual information about the biological material from which samples were taken.",
       "keywords": ["BioSample", "NCBI", "sample metadata", "isolation source", "host organism", "geographic location", "collection date", "biological source", "submitter attributes"],
       "topics": [
-        {"id": "edam:topic_3277", "label": "Sample collections"}
+        {"id": "edam:topic_3277", "label": "Sample collections"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
+        {"id": "edam:topic_0610", "label": "Ecology"}
       ],
       "formats": [],
       "inputs": [
@@ -679,7 +723,8 @@
       "description": "Retrieves NCBI Gene records for one or more genes given their numeric Gene UIDs (e.g. 7157 for TP53). Each returned record describes a gene by its symbol, aliases, description, genomic location and summary text. Used to look up gene annotation and context from the NCBI Gene database; gene symbols must be resolved to UIDs beforehand.",
       "keywords": ["NCBI Gene", "gene record", "gene symbol", "gene aliases", "genomic location", "gene summary", "Entrez Gene", "gene identifier"],
       "topics": [
-        {"id": "edam:topic_0622", "label": "Genomics"}
+        {"id": "edam:topic_0622", "label": "Genomics"},
+        {"id": "edam:topic_3053", "label": "Genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -704,7 +749,8 @@
       "description": "Queries the NCBI Entrez system to find records in one or more target databases that are linked to records identified by numeric UIDs in a source Entrez database. It takes a source database name (e.g. 'bioproject'), a comma-separated list of target database names (e.g. 'sra,biosample,pubmed'), and the numeric source UIDs. The results are grouped by target database only; if several source UIDs are given, NCBI merges their links and does not report which source produced which target, so linked records cannot be attributed to a specific input. It is used for cross-database record mapping and navigation between NCBI Entrez resources.",
       "keywords": ["NCBI Entrez", "linked records", "cross-database links", "database cross-reference", "Entrez UID", "elink", "record mapping", "bioproject", "pubmed"],
       "topics": [
-        {"id": "edam:topic_3345", "label": "Data identity and mapping"}
+        {"id": "edam:topic_3345", "label": "Data identity and mapping"},
+        {"id": "edam:topic_3366", "label": "Data integration and warehousing"}
       ],
       "formats": [],
       "inputs": [
@@ -720,8 +766,10 @@
       "description": "This tool queries the NCBI Pathogen Detection resource for the vocabulary of antimicrobial resistance (AMR) gene symbols that are actually present in its isolate index, optionally restricted to a single organism group and to symbols containing a given substring. For each existing symbol it reports how many index rows (isolates) carry that gene, so the list acts as a checked vocabulary. It is meant to be called before filtering isolates by gene, because the gene field is matched literally and a non-existent symbol simply yields zero isolates instead of an error.",
       "keywords": [],
       "topics": [
+        {"id": "edam:topic_0622", "label": "Genomics"},
         {"id": "edam:topic_3301", "label": "Microbiology"},
-        {"id": "edam:topic_3324", "label": "Infectious disease"}
+        {"id": "edam:topic_3322", "label": "Respiratory medicine"},
+        {"id": "edam:topic_3321", "label": "Molecular genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -756,9 +804,11 @@
       "description": "Fetches pathogen isolate records from NCBI Pathogen Detection, filtering by organism group, required AMR gene symbols, host, isolation source and epidemiological type, with paging via limit/start. Each returned isolate carries its antimicrobial resistance genotype (`AMR_genotypes`), any measured antimicrobial susceptibility phenotypes (`AST_phenotypes`), and the linked BioSample/SRA/assembly accessions used to retrieve the underlying data from other NCBI tools. It is used to survey resistant pathogen strains and their associated genotypes and phenotypes.",
       "keywords": ["NCBI Pathogen Detection", "pathogen isolate", "antimicrobial resistance", "AMR genotype", "AST phenotype", "BioSample accession", "SRA accession", "assembly accession", "isolate surveillance", "epidemiological type"],
       "topics": [
+        {"id": "edam:topic_0625", "label": "Genotype and phenotype"},
         {"id": "edam:topic_3301", "label": "Microbiology"},
         {"id": "edam:topic_3324", "label": "Infectious disease"},
-        {"id": "edam:topic_0625", "label": "Genotype and phenotype"}
+        {"id": "edam:topic_3305", "label": "Public health and epidemiology"},
+        {"id": "edam:topic_0622", "label": "Genomics"}
       ],
       "formats": [],
       "inputs": [
@@ -784,8 +834,9 @@
       "description": "Queries the NCBI Pathogen Detection resource for the curated organism groups it covers, returning them ordered by size (largest first). The caller can narrow the list with a case-insensitive substring filter (contains) and cap the number of groups returned (limit, up to 500). It is used to confirm the exact spelling of a curated group name (which is not a taxonomy name; e.g. 'E.coli and Shigella' is one group) before passing it to ncbi_pathogen_isolate_count or ncbi_pathogen_isolates, whose filters match these names literally.",
       "keywords": ["NCBI Pathogen Detection", "pathogen organism groups", "isolates", "curated organism groups", "Salmonella", "E. coli", "Shigella", "Listeria", "taxonomy", "foodborne pathogens"],
       "topics": [
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
         {"id": "edam:topic_3301", "label": "Microbiology"},
-        {"id": "edam:topic_0637", "label": "Taxonomy"}
+        {"id": "edam:topic_3324", "label": "Infectious disease"}
       ],
       "formats": [],
       "inputs": [
@@ -800,7 +851,8 @@
       "keywords": ["NCBI", "sequence retrieval", "nucleotide", "protein", "accession", "FASTA", "GenBank", "nuccore", "UID"],
       "topics": [
         {"id": "edam:topic_0077", "label": "Nucleic acids"},
-        {"id": "edam:topic_0078", "label": "Proteins"}
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_3168", "label": "Sequencing"}
       ],
       "formats": [
         {"id": "edam:format_1929", "label": "FASTA"},
@@ -841,6 +893,7 @@
       "description": "Queries the NCBI Sequence Read Archive (SRA) for the sequencing runs belonging to a given BioProject (e.g. PRJNA257197) or SRA study (e.g. SRP045416) accession, as cited by a paper or record. Returns one row per run, including the sequencing platform, library, sample, and a download path. Large studies are paged: a truncated result carries a 'next' block whose 'start' value can be passed back to retrieve the following page.",
       "keywords": ["NCBI SRA", "Sequence Read Archive", "BioProject", "SRA study", "sequencing runs", "PRJNA", "SRP accession", "run metadata", "paging"],
       "topics": [
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
         {"id": "edam:topic_3168", "label": "Sequencing"}
       ],
       "formats": [],
@@ -863,7 +916,8 @@
       "description": "Queries the NCBI Sequence Read Archive (SRA) via Entrez for sequencing runs, building a field-tagged query from typed parameters (organism, sequencing strategy, platform, library layout, extra Entrez terms) instead of manual syntax. It returns run accessions together with summary metadata for the matching runs, and is used to discover raw sequencing data for an organism, platform or study design; a related tool lists all runs of a known BioProject.",
       "keywords": ["Sequence Read Archive", "SRA", "sequencing run", "Entrez", "run accession", "sequencing strategy", "sequencing platform", "metagenomics", "raw sequencing data"],
       "topics": [
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0622", "label": "Genomics"}
       ],
       "formats": [],
       "inputs": [
@@ -903,7 +957,10 @@
       "description": "Counts records of the NIAID Data Ecosystem (NDE) grouped by one or more metadata fields. It accepts comma-separated field names, an optional free-text query, record-type and repository restrictions, and a top-N limit. It returns the top values and record counts per field, useful for discovering valid filter values and summarizing the distribution of datasets by organism, disease, assay, repository, or other metadata.",
       "keywords": ["facet counts", "dataset discovery", "metadata fields", "record counts", "infectious disease", "repository", "pathogen", "assay", "data index", "filter values"],
       "topics": [
-        {"id": "edam:topic_3071", "label": "Biological databases"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
+        {"id": "edam:topic_3361", "label": "Laboratory techniques"},
+        {"id": "edam:topic_3366", "label": "Data integration and warehousing"},
+        {"id": "edam:topic_3473", "label": "Data mining"},
         {"id": "edam:topic_3324", "label": "Infectious disease"}
       ],
       "formats": [],
@@ -918,8 +975,7 @@
       "description": "Fetches the complete metadata of a single record of the NIAID Data Ecosystem (NDE), looked up by its NDE record id (the `id` field returned by any NDE search). By default the described record is returned without embedding vectors or internal scoring fields and with the description truncated; setting full=true returns the entire record, including nested sample collections and the full citation lists. It is used to inspect one catalogued resource record in detail.",
       "keywords": ["NDE", "record id", "metadata", "data resource catalogue", "record retrieval", "dataset record", "tool record", "citations"],
       "topics": [
-        {"id": "edam:topic_3071", "label": "Biological databases"},
-        {"id": "edam:topic_3324", "label": "Infectious disease"}
+        {"id": "edam:topic_3366", "label": "Data integration and warehousing"}
       ],
       "formats": [],
       "inputs": [
@@ -939,7 +995,8 @@
       "description": "Lists the indexed metadata fields of the NIAID Data Ecosystem (NDE), a schema of roughly one thousand fields spread over about 137 top-level properties (schema.org plus NDE extensions). Given an optional dotted prefix, a name-segment search string and a result limit, it returns the matching field names as text, so that callers can discover which fields exist before querying or faceting on them.",
       "keywords": ["metadata fields", "schema exploration", "faceting", "indexed fields", "query fields", "metadata catalogue", "field discovery", "data ecosystem"],
       "topics": [
-        {"id": "edam:topic_3071", "label": "Biological databases"}
+        {"id": "edam:topic_0605", "label": "Informatics"},
+        {"id": "edam:topic_3365", "label": "Data architecture, analysis and design"}
       ],
       "formats": [],
       "inputs": [
@@ -971,8 +1028,7 @@
       "description": "Resolves a batch of identifiers to records of the NIAID Data Ecosystem (NDE). It takes a comma-separated list of identifiers (accessions, DOIs, NDE ids, ClinicalTrials.gov ids) together with the fields to match against, and returns the metadata of the matching records in one request instead of one lookup per identifier. It is used to retrieve record metadata for identifiers already held by the user.",
       "keywords": ["identifier resolution", "accession lookup", "DOI", "batch query", "metadata", "NDE", "ClinicalTrials.gov", "data records", "ID list"],
       "topics": [
-        {"id": "edam:topic_3071", "label": "Biological databases"},
-        {"id": "edam:topic_3345", "label": "Data identity and mapping"}
+        {"id": "edam:topic_3071", "label": "Biological databases"}
       ],
       "formats": [],
       "inputs": [
@@ -996,7 +1052,7 @@
       "description": "Runs an arbitrary Lucene (Elasticsearch query_string) query against the NDE API and returns matching dataset records from the NDE data catalog, either flattened into compact summaries or as raw API records. The query string supports nested boolean logic, wildcards, negation, range queries and existence checks, and the call can also sort, select fields and compute facet counts. It is an escape hatch for dataset discovery and metadata retrieval (name, date, DOI, NCT ID, record type, species, measurement technique, source catalog) when the structured tools cannot express the query.",
       "keywords": ["NDE", "Lucene query", "Elasticsearch query_string", "dataset discovery", "data catalog", "facet counts", "metadata search", "biomedical datasets"],
       "topics": [
-        {"id": "edam:topic_3071", "label": "Biological databases"},
+        {"id": "edam:topic_3366", "label": "Data integration and warehousing"},
         {"id": "edam:topic_3324", "label": "Infectious disease"}
       ],
       "formats": [],
@@ -1022,9 +1078,9 @@
       "description": "Searches the NIAID Data Ecosystem (NDE), an index of roughly 14 million biomedical dataset records aggregated from NCBI GEO/SRA/BioProject, Zenodo, Figshare, PDB, dbGaP, ImmPort and about 50 other repositories. It accepts a free-text query (with Lucene operators) plus exact ANDed filters for pathogen, host species, health condition, measurement technique, repository, record type, date range, conditions of access, funder and author, and returns matching records with real counts, current accessions and download URLs. Record types include Dataset, Sample, ComputationalTool, ResourceCatalog, DataCollection and Inference, where Inference hits additionally expose a numeric differential-expression finding. It is intended for discovering what biomedical data exists on a pathogen, disease, organism, gene or assay.",
       "keywords": ["federated data search", "dataset discovery", "NCBI GEO", "NCBI SRA", "BioProject", "Zenodo", "Figshare", "dbGaP", "pathogen datasets", "RNA-seq"],
       "topics": [
-        {"id": "edam:topic_3071", "label": "Biological databases"},
         {"id": "edam:topic_3324", "label": "Infectious disease"},
-        {"id": "edam:topic_0804", "label": "Immunology"}
+        {"id": "edam:topic_0622", "label": "Genomics"},
+        {"id": "edam:topic_3308", "label": "Transcriptomics"}
       ],
       "formats": [],
       "inputs": [
@@ -1050,6 +1106,8 @@
       "description": "Searches the NIAID Data Ecosystem (NDE) for bioinformatics software and workflows (ComputationalTool records, largely from bio.tools) that are annotated with EDAM topics and operations. A free-text query can be combined with filters on EDAM topic, programming language, operating system and application category, and results can be paged with a size and offset. Returns the matching tool/workflow records as a text result, to be used when the question is which program or package exists for an analysis task (for data rather than software, a separate dataset search tool is provided).",
       "keywords": ["bioinformatics software", "workflow", "tool discovery", "bio.tools", "EDAM topic", "programming language", "operating system", "application category", "paging", "analysis task"],
       "topics": [
+        {"id": "edam:topic_0769", "label": "Workflows"},
+        {"id": "edam:topic_3372", "label": "Software engineering"},
         {"id": "edam:topic_0091", "label": "Bioinformatics"}
       ],
       "formats": [],
@@ -1075,9 +1133,10 @@
       "description": "Performs a semantic (embedding-similarity) search over the datasets of the NIAID Data Ecosystem (NDE), ranking them by meaning rather than keyword overlap. It is intended for conceptual or conversational requests, or when a keyword-based dataset search returned poor results, and it accepts no structured filters. The caller supplies a natural-language query and receives a pageable list of matching datasets.",
       "keywords": ["semantic search", "dataset search", "embedding similarity", "natural language query", "data discovery", "relevance ranking", "paging", "conceptual search"],
       "topics": [
-        {"id": "edam:topic_3071", "label": "Biological databases"},
+        {"id": "edam:topic_0804", "label": "Immunology"},
         {"id": "edam:topic_3324", "label": "Infectious disease"},
-        {"id": "edam:topic_0804", "label": "Immunology"}
+        {"id": "edam:topic_3966", "label": "Vaccinology"},
+        {"id": "edam:topic_3305", "label": "Public health and epidemiology"}
       ],
       "formats": [],
       "inputs": [
@@ -1113,7 +1172,9 @@
       "description": "Fetches the full detail of a single PubMed article, given its PubMed id, in selectable sections. Core returns the title, journal, authors, dates, identifiers, links and indexing status; abstract returns the abstract text with structured labels when available; mesh returns MeSH headings with major-topic flags plus publication types. Used to read a specific paper's abstract and metadata, e.g. to judge whether it is a randomized trial or a review.",
       "keywords": ["PubMed", "article", "abstract", "MeSH", "publication type", "citation", "literature", "PMID"],
       "topics": [
-        {"id": "edam:topic_3068", "label": "Literature and language"}
+        {"id": "edam:topic_3068", "label": "Literature and language"},
+        {"id": "edam:topic_0089", "label": "Ontology and terminology"},
+        {"id": "edam:topic_3344", "label": "Biomedical science"}
       ],
       "formats": [],
       "inputs": [
@@ -1206,8 +1267,10 @@
       "description": "Searches the NIAID Data Ecosystem (NDE), an aggregation of roughly 14 million datasets from repositories such as NCBI (SRA), Zenodo, Figshare, ImmPort and dbGaP, by free-text terms and/or filters on pathogen, host species, health condition, measurement technique, repository and date range, with selectable record types (Dataset by default) and sort order. It returns an interactive table of matching dataset records with facets for repository, pathogen, species and year and links to the NDE portal and source repository, while only a summary is returned to the caller: the total number of matches, counts by repository, pathogen and species, and the first rows. It is used to browse or pick datasets, for example for a topic such as carbapenem resistance.",
       "keywords": ["NIAID Data Ecosystem", "dataset search", "infectious disease datasets", "pathogen", "host species", "repository", "metadata", "NCBI SRA", "dbGaP", "data discovery"],
       "topics": [
-        {"id": "edam:topic_3071", "label": "Biological databases"},
         {"id": "edam:topic_3324", "label": "Infectious disease"},
+        {"id": "edam:topic_3301", "label": "Microbiology"},
+        {"id": "edam:topic_3305", "label": "Public health and epidemiology"},
+        {"id": "edam:topic_3071", "label": "Biological databases"},
         {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
       "formats": [],
@@ -1235,6 +1298,8 @@
       "topics": [
         {"id": "edam:topic_3301", "label": "Microbiology"},
         {"id": "edam:topic_3324", "label": "Infectious disease"},
+        {"id": "edam:topic_3305", "label": "Public health and epidemiology"},
+        {"id": "edam:topic_3053", "label": "Genetics"},
         {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
       "formats": [],
@@ -1251,9 +1316,10 @@
       "description": "The tool queries BRC Analytics to render a matrix of the genome assemblies of a given organism (rows) against the Galaxy analysis workflows that can be run on them (columns, grouped by workflow category such as variant calling, transcriptomics, regulation or annotation). Each assembly row carries metadata including strain, assembly level and reference genome, plus links to configure the workflow on BRC Analytics. It is used to find out which analyses can be run on which genomes of an organism.",
       "keywords": ["BRC Analytics", "genome assembly", "Galaxy workflow", "organism", "strain", "variant calling", "transcriptomics", "annotation", "NCBI taxonomy", "assembly metadata"],
       "topics": [
-        {"id": "edam:topic_0769", "label": "Workflows"},
         {"id": "edam:topic_0622", "label": "Genomics"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_0196", "label": "Sequence assembly"},
+        {"id": "edam:topic_0769", "label": "Workflows"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"}
       ],
       "formats": [],
       "inputs": [
@@ -1274,9 +1340,12 @@
       "description": "The show_gene_card tool of the pdn MCP server retrieves a gene card for a gene, given a gene symbol or an Entrez/Ensembl gene ID and optionally a species name or NCBI taxonomy ID. It returns the gene's names and summary, its location on a chromosome (karyotype for human and mouse), exon structure, Gene Ontology terms, pathways, orthologs in other species, and links to Entrez, Ensembl, UniProt, HGNC, MGI and OMIM. It is used to explore and cross-reference gene information across major gene and protein databases.",
       "keywords": ["gene card", "gene symbol", "Entrez gene ID", "Ensembl gene ID", "karyotype", "exon structure", "Gene Ontology", "pathway", "orthologs", "cross-references"],
       "topics": [
-        {"id": "edam:topic_0622", "label": "Genomics"},
-        {"id": "edam:topic_1775", "label": "Function analysis"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_0114", "label": "Gene structure"},
+        {"id": "edam:topic_3512", "label": "Gene transcripts"},
+        {"id": "edam:topic_0089", "label": "Ontology and terminology"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0623", "label": "Gene and protein families"},
+        {"id": "edam:topic_3053", "label": "Genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -1308,9 +1377,10 @@
       "description": "Retrieves one GEO Series (identified by its GSE accession) from the pdn MCP server and presents it as an interactive explorer. It reports the series title, summary, overall design, organism, platform and dates, plus a sortable/filterable table of its samples (GSM) with their characteristics (e.g. strain, treatment, time) and the supplementary files holding processed expression values, with sizes and download links. It is used after geo_search when a user wants to see or explore a study, its samples or its files, and it lets the user select samples and send them back.",
       "keywords": ["GEO", "GSE series", "gene expression", "samples", "GSM", "study explorer", "supplementary files", "expression values", "microarray/sequencing study", "transcriptomics"],
       "topics": [
+        {"id": "edam:topic_3277", "label": "Sample collections"},
+        {"id": "edam:topic_3678", "label": "Experimental design and studies"},
         {"id": "edam:topic_0203", "label": "Gene expression"},
-        {"id": "edam:topic_3308", "label": "Transcriptomics"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_3308", "label": "Transcriptomics"}
       ],
       "formats": [],
       "inputs": [
@@ -1339,8 +1409,11 @@
       "description": "Queries the LAPIS sequence database to show a world map of the number of sequences of a given organism grouped by country, optionally restricted by filters such as a date range, a lineage or a mutation, and to restrict to the latest sequence version only. The map shows the counts on hover and is accompanied by a ranked list of countries, so it can be used to answer questions like \"Where were mpox clade Ib sequences collected?\" or \"Which countries sequenced SARS-CoV-2 JN.1 in 2024?\". A count measures sequencing effort, not infections. The output is a visualisation of sequence counts per country.",
       "keywords": ["LAPIS", "world map", "sequence counts", "country", "geographic distribution", "sequencing effort", "organism", "surveillance", "filters", "sequence versions"],
       "topics": [
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
+        {"id": "edam:topic_0199", "label": "Genetic variation"},
         {"id": "edam:topic_0781", "label": "Virology"},
         {"id": "edam:topic_3305", "label": "Public health and epidemiology"},
+        {"id": "edam:topic_0622", "label": "Genomics"},
         {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
       "formats": [],
@@ -1357,8 +1430,10 @@
       "description": "Queries a LAPIS instance for the substitutions and deletions found in the sequences of a given organism that match metadata filters, and shows the user a lollipop plot of the mutation landscape along the genome. Each stick is one mutation at its position, its height is the proportion of sequences carrying it, and its colour is the gene or segment it falls in. It is meant for an overview of common mutations, e.g. spike mutations of JN.1 SARS-CoV-2 sequences or frequent mpox mutations in a country.",
       "keywords": ["LAPIS", "mutation lollipop plot", "genomic surveillance", "SARS-CoV-2", "substitution", "deletion", "mutation frequency", "pango lineage", "variant visualisation"],
       "topics": [
-        {"id": "edam:topic_0781", "label": "Virology"},
         {"id": "edam:topic_0199", "label": "Genetic variation"},
+        {"id": "edam:topic_3120", "label": "Protein variants"},
+        {"id": "edam:topic_0622", "label": "Genomics"},
+        {"id": "edam:topic_0781", "label": "Virology"},
         {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
       "formats": [],
@@ -1378,9 +1453,10 @@
       "description": "Plots the frequency of selected mutations and/or lineages over time in the sequenced genomes of an organism held in a LAPIS (GenSpectrum) instance, restricted by date range and metadata filters. The tool returns a line chart with a 95% confidence band derived from the number of sequences available in each period (month, quarter or year). It is meant for surveillance-style questions about whether a given mutation or lineage is rising or fading in a population, for example whether S:L455S is growing in Switzerland in 2024. Mutations are given with their gene (or segment) before the position, lineages with optional wildcard for sublineages, and the sequence type (amino acid or nucleotide) as well as the date and lineage fields can be chosen.",
       "keywords": ["LAPIS", "mutation frequency over time", "viral lineage", "genomic surveillance", "SARS-CoV-2", "time series chart", "confidence band", "variant tracking", "mpox", "sequence mutations"],
       "topics": [
-        {"id": "edam:topic_0781", "label": "Virology"},
         {"id": "edam:topic_0199", "label": "Genetic variation"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
+        {"id": "edam:topic_0781", "label": "Virology"},
+        {"id": "edam:topic_3305", "label": "Public health and epidemiology"}
       ],
       "formats": [],
       "inputs": [
@@ -1397,9 +1473,13 @@
       "description": "This tool queries NCBI Pathogen Detection isolates for a given organism group and displays them to the user as an interactive table, most recently added first, with facets on country, year, isolation source and AMR genes. It returns only a summary to the caller: the total, counts by facet and the first rows. Records describe bacterial isolates (strain, collection date, location, isolation source, host, AMR genes) together with links to their isolate and BioSample pages, and can be used to browse or pick isolates such as carbapenem-resistant Klebsiella pneumoniae from the USA since 2020.",
       "keywords": ["NCBI Pathogen Detection", "pathogen isolates", "antimicrobial resistance genes", "Klebsiella pneumoniae", "Salmonella enterica", "BioSample", "isolation source", "collection year", "genomic epidemiology"],
       "topics": [
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
+        {"id": "edam:topic_0199", "label": "Genetic variation"},
         {"id": "edam:topic_3301", "label": "Microbiology"},
+        {"id": "edam:topic_0622", "label": "Genomics"},
         {"id": "edam:topic_3324", "label": "Infectious disease"},
-        {"id": "edam:topic_3305", "label": "Public health and epidemiology"}
+        {"id": "edam:topic_3305", "label": "Public health and epidemiology"},
+        {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
       "formats": [],
       "inputs": [
@@ -1425,9 +1505,9 @@
       "description": "This tool queries the STRING database to build and display an interactive protein-protein interaction network for a set of proteins. Input is one or more proteins given as gene names, UniProt accessions or STRING IDs, together with a species (NCBI taxonomy ID, human 9606 by default), a minimum combined interaction score, an optional number of top partners to add, and a network type (functional or physical). It returns an interactive network in which proteins are nodes clustered by interaction density and edges are colored by their main evidence channel (experiments, databases, text mining, coexpression, genomic context), with details on hover and links to STRING, for exploring interaction partners and their evidence.",
       "keywords": ["STRING", "protein-protein interaction", "interaction network", "gene names", "UniProt accession", "NCBI taxonomy", "evidence channels", "functional network", "physical network", "interaction partners"],
       "topics": [
-        {"id": "edam:topic_0128", "label": "Protein interactions"},
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_0128", "label": "Protein interactions"}
       ],
       "formats": [],
       "inputs": [
@@ -1452,8 +1532,9 @@
       "keywords": ["variant card", "rsID", "ClinVar clinical significance", "gnomAD allele frequency", "pathogenicity prediction", "CADD SIFT PolyPhen REVEL AlphaMissense", "dbSNP", "HGVS", "genome assembly hg38 hg19", "human genetic variation"],
       "topics": [
         {"id": "edam:topic_0199", "label": "Genetic variation"},
+        {"id": "edam:topic_0625", "label": "Genotype and phenotype"},
         {"id": "edam:topic_3574", "label": "Human genetics"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_3056", "label": "Population genetics"}
       ],
       "formats": [],
       "inputs": [
@@ -1484,8 +1565,8 @@
       "description": "This tool executes an arbitrary SPARQL query against a caller-specified SPARQL endpoint URL. For SELECT and ASK queries it returns the SPARQL JSON results (first 50 rows) together with the query's variable names, the total number of results, a truncation flag and the possibly corrected query; for CONSTRUCT and DESCRIBE queries it returns the resulting RDF graph serialised in Turtle. It is used to retrieve, query and explore data exposed by RDF/SPARQL data resources.",
       "keywords": ["SPARQL", "RDF", "endpoint", "query", "SELECT", "CONSTRUCT", "linked data", "semantic web", "ASK", "DESCRIBE"],
       "topics": [
-        {"id": "edam:topic_3366", "label": "Data integration and warehousing"},
-        {"id": "edam:topic_3071", "label": "Biological databases"}
+        {"id": "edam:topic_3489", "label": "Database management"},
+        {"id": "edam:topic_3366", "label": "Data integration and warehousing"}
       ],
       "formats": [
         {"id": "edam:format_3255", "label": "Turtle"}
@@ -1536,7 +1617,7 @@
       "keywords": ["UniProtKB", "protein search", "reviewed", "organism", "taxonomy", "annotation score", "gene name", "protein name", "facets", "table"],
       "topics": [
         {"id": "edam:topic_0078", "label": "Proteins"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_0121", "label": "Proteomics"}
       ],
       "formats": [],
       "inputs": [
@@ -1557,7 +1638,8 @@
       "description": "This tool searches general information about the biological resources and SPARQL endpoints indexed by the ExPASy MCP server, returning for each question the resource answer text and its endpoint URL. It is used only when a user explicitly asks about the resources themselves, i.e. their descriptions, endpoints and metadata, rather than about biological data. It returns a list of resource-info records, each pairing the original question with the answering text and the endpoint URL.",
       "keywords": ["resource discovery", "SPARQL endpoint", "bioinformatics resources", "metadata", "database", "ExPASy", "MCP server", "question answering"],
       "topics": [
-        {"id": "edam:topic_3071", "label": "Biological databases"}
+        {"id": "edam:topic_3071", "label": "Biological databases"},
+        {"id": "edam:topic_3489", "label": "Database management"}
       ],
       "formats": [],
       "inputs": [
@@ -1572,7 +1654,8 @@
       "keywords": ["SPARQL", "ShEx", "ontology classes", "RDF", "schema discovery", "SPARQL endpoints", "Expasy", "semantic web", "data integration", "class schemas"],
       "topics": [
         {"id": "edam:topic_0089", "label": "Ontology and terminology"},
-        {"id": "edam:topic_3366", "label": "Data integration and warehousing"}
+        {"id": "edam:topic_0605", "label": "Informatics"},
+        {"id": "edam:topic_3316", "label": "Computer science"}
       ],
       "formats": [],
       "inputs": [
@@ -1589,8 +1672,8 @@
       "description": "Search SPARQL query examples (for endpoints such as Expasy's) that are relevant to a question about genes, proteins, lipids, chemical reactions or metabolomics data. The question can optionally be split into smaller standalone steps. It returns the relevant examples, each with the question it answers, the SPARQL query itself, and the endpoint URL to run it on, so an example can be used as a base to write a new query.",
       "keywords": ["SPARQL", "query examples", "SPARQL endpoint", "genes", "proteins", "lipids", "metabolomics", "chemical reactions", "Expasy"],
       "topics": [
-        {"id": "edam:topic_3366", "label": "Data integration and warehousing"},
-        {"id": "edam:topic_3071", "label": "Biological databases"}
+        {"id": "edam:topic_0091", "label": "Bioinformatics"},
+        {"id": "edam:topic_0605", "label": "Informatics"}
       ],
       "formats": [
         {"id": "edam:format_3790", "label": "SPARQL"}
@@ -1607,9 +1690,11 @@
       "description": "This tool queries reviewed UniProtKB entries for a list of genes in a given organism and shows a heatmap (annotation matrix) mapping each gene to its annotations, for a quick functional overview of the list. The user supplies gene symbols, an NCBI taxonomy ID (human by default), the annotation type to display (GO biological process by default, or GO molecular function, GO cellular component, Keyword, Reactome pathway) and an optional search string that filters the annotation terms by ID or name (e.g. \"apoptosis\"). The result is a heatmap visualisation of the gene list against the selected GO terms, keywords or Reactome pathways.",
       "keywords": ["UniProtKB", "gene list", "GO terms", "keywords", "Reactome pathway", "heatmap", "functional overview", "annotation matrix", "NCBI taxonomy", "reviewed entries"],
       "topics": [
-        {"id": "edam:topic_1775", "label": "Function analysis"},
         {"id": "edam:topic_0078", "label": "Proteins"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0089", "label": "Ontology and terminology"},
+        {"id": "edam:topic_0092", "label": "Data visualisation"},
+        {"id": "edam:topic_0121", "label": "Proteomics"}
       ],
       "formats": [],
       "inputs": [
@@ -1628,8 +1713,12 @@
       "description": "show_cell_line retrieves a cell line record from the Cellosaurus knowledge resource for a given Cellosaurus accession or cell line name. It returns the identity of the cell line (species, sex, age, disease and site), warnings about contamination or misidentification, its parent, children and lines from the same individual, genome ancestry, mutations, HLA typing, and its STR profile together with the cell lines having the most similar profiles from CLASTR. It is used to check the authenticity and provenance of a cell line.",
       "keywords": ["Cellosaurus", "cell line", "authentication", "STR profile", "CLASTR", "contamination", "misidentification", "HLA typing", "genome ancestry", "cell line identity"],
       "topics": [
-        {"id": "edam:topic_3340", "label": "Cell culture collection"},
-        {"id": "edam:topic_2229", "label": "Cell biology"}
+        {"id": "edam:topic_2229", "label": "Cell biology"},
+        {"id": "edam:topic_0625", "label": "Genotype and phenotype"},
+        {"id": "edam:topic_0199", "label": "Genetic variation"},
+        {"id": "edam:topic_3930", "label": "Immunogenetics"},
+        {"id": "edam:topic_3572", "label": "Data quality management"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"}
       ],
       "formats": [],
       "inputs": [
@@ -1654,8 +1743,10 @@
       "description": "This tool from the Expasy MCP server queries the Bgee gene expression resource to show where a set of genes are expressed, rendered as a heatmap of anatomical entities and cell types (rows) by gene (columns) colored by the Bgee expression score from 0-100. It takes gene symbols or Ensembl IDs for a selected species (NCBI taxonomy ID, human by default) and lets the user filter by organ system, data type (RNA-Seq, single-cell RNA-Seq, Affymetrix, in situ hybridization, EST), gold-quality calls only, presence/absence of expression, and a text search over anatomical entities and cell types. It is used to explore and visualize tissue- and cell-type-specific gene expression patterns.",
       "keywords": ["gene expression", "heatmap", "Bgee", "anatomical entity", "cell type", "expression score", "RNA-Seq", "Ensembl gene ID", "NCBI taxonomy", "Expasy"],
       "topics": [
-        {"id": "edam:topic_0203", "label": "Gene expression"},
         {"id": "edam:topic_3067", "label": "Anatomy"},
+        {"id": "edam:topic_2229", "label": "Cell biology"},
+        {"id": "edam:topic_0203", "label": "Gene expression"},
+        {"id": "edam:topic_3308", "label": "Transcriptomics"},
         {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
       "formats": [],
@@ -1678,9 +1769,13 @@
       "description": "Queries the OMA orthology database for the evolutionary history of a protein's gene family. Given a protein (UniProt accession, UniProt entry name, OMA ID or Ensembl ID), it returns the species tree of the protein's Hierarchical Orthologous Group (HOG) annotated with duplications and losses in each clade, the genes of each species coloured by paralog lineage (as in the OMA iHam viewer), the pairwise orthologs (1:1, 1:n, etc.), and the gene neighbourhood conserved in other species (local synteny). It is used to visualise and explore the orthology/paralogy relationships and conserved genomic context of a protein family across species.",
       "keywords": ["OMA", "orthologs", "gene family", "Hierarchical Orthologous Group", "species tree", "paralogs", "synteny", "UniProt", "Ensembl", "comparative genomics"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_0623", "label": "Gene and protein families"},
+        {"id": "edam:topic_3293", "label": "Phylogenetics"},
+        {"id": "edam:topic_0084", "label": "Phylogeny"},
+        {"id": "edam:topic_3945", "label": "Molecular evolution"},
         {"id": "edam:topic_0797", "label": "Comparative genomics"},
-        {"id": "edam:topic_0084", "label": "Phylogeny"}
+        {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
       "formats": [],
       "inputs": [
@@ -1703,6 +1798,9 @@
       "keywords": ["SwissLipids", "lipid", "lipid hierarchy", "Rhea reaction", "enzyme", "UniProtKB", "tissue", "cellular component", "ChEBI", "lipid structure"],
       "topics": [
         {"id": "edam:topic_0153", "label": "Lipids"},
+        {"id": "edam:topic_0082", "label": "Structure prediction"},
+        {"id": "edam:topic_0821", "label": "Enzymes"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
         {"id": "edam:topic_3292", "label": "Biochemistry"}
       ],
       "formats": [],
@@ -1730,9 +1828,11 @@
       "description": "Retrieves a chemical compound or a metabolic reaction from MetaNetX (MNXref) and shows its identifiers across ChEBI, KEGG, BiGG, SEED, MetaCyc, Rhea, HMDB, LIPID MAPS, SwissLipids, Reactome and VMH, together with how each identifier is reconciled (same structure, other protonation or stereo, obsolete). For chemicals it also reports structure, properties, isomers and the reactions found in the most models; for reactions it reports the participants with their compartments, EC numbers and the genome-scale metabolic models containing them with their enzymes. It is used to reconcile and translate metabolite and reaction identifiers between metabolic databases.",
       "keywords": [],
       "topics": [
-        {"id": "edam:topic_3292", "label": "Biochemistry"},
         {"id": "edam:topic_0154", "label": "Small molecules"},
-        {"id": "edam:topic_3345", "label": "Data identity and mapping"}
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_3172", "label": "Metabolomics"},
+        {"id": "edam:topic_2258", "label": "Cheminformatics"},
+        {"id": "edam:topic_2259", "label": "Systems biology"}
       ],
       "formats": [],
       "inputs": [
@@ -1756,9 +1856,12 @@
       "description": "Queries OrthoDB ortholog groups for a UniProt protein accession or an OrthoDB group ID at a specified taxonomic level. Returns the group's phyletic profile across clades, evolutionary descriptors such as copy status, evolutionary rate, protein length and exon count, functional annotations from InterPro, GO, EC and KEGG, and the broader-level and next-level groups including paralogs. Used to explore orthology, paralogy and comparative genomics.",
       "keywords": ["OrthoDB", "ortholog group", "phyletic profile", "functional annotation", "evolutionary rate", "taxonomic level", "InterPro", "GO", "KEGG", "paralogs"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_0623", "label": "Gene and protein families"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
         {"id": "edam:topic_0797", "label": "Comparative genomics"},
-        {"id": "edam:topic_0194", "label": "Phylogenomics"}
+        {"id": "edam:topic_3945", "label": "Molecular evolution"},
+        {"id": "edam:topic_0085", "label": "Functional genomics"}
       ],
       "formats": [],
       "inputs": [
@@ -1782,9 +1885,12 @@
       "description": "Retrieves the sequence features of a UniProtKB protein entry from ExPASy and renders them to the user in an interactive track viewer that is zoomable along the sequence, covering domains, sites, PTMs, signal peptides, topology, secondary structure and variants. The entry is given by its accession, optionally with UniProt residue positions (`start`/`end`) so that the viewer opens zoomed on and highlights that region (a single residue when only `start` is given, e.g. a mutation). A `categories` filter can restrict the initial view to selected feature categories (the others stay hidden until the user re-enables them).",
       "keywords": ["ExPASy", "UniProtKB", "protein sequence features", "sequence track viewer", "domains", "post-translational modifications", "sequence variants", "secondary structure", "signal peptides"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0199", "label": "Genetic variation"},
         {"id": "edam:topic_3510", "label": "Protein sites, features and motifs"},
         {"id": "edam:topic_0601", "label": "Protein modifications"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_3542", "label": "Protein secondary structure"},
+        {"id": "edam:topic_0140", "label": "Protein targeting and localisation"}
       ],
       "formats": [],
       "inputs": [
@@ -1810,8 +1916,10 @@
       "description": "Queries OmniPath, IntAct/UniProtKB and Reactome for an interactive protein network among supplied official gene symbols in human, mouse or rat. It returns a graph distinguishing directed activation/inhibition regulations with their resources, references and modification sites, physical protein interactions, and Reactome pathway membership. It also shows the best-supported directed paths from source to target and feedback loops going back upstream.",
       "keywords": ["protein network", "OmniPath", "IntAct", "Reactome", "directed regulation", "protein-protein interaction", "pathway membership", "feedback loop", "gene symbols", "NCBI taxonomy"],
       "topics": [
-        {"id": "edam:topic_0128", "label": "Protein interactions"},
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0128", "label": "Protein interactions"},
+        {"id": "edam:topic_2259", "label": "Systems biology"},
         {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
       "formats": [],
@@ -1840,8 +1948,11 @@
       "description": "Displays a UniProtKB protein entry's 3D structure to the user in the Mol* viewer, either as an AlphaFold model coloured by pLDDT confidence or, when a PDB id is given, as the corresponding PDB entry. Alongside the structure it lists the protein's features and sequence variants; selecting one highlights the residues it refers to, and specific UniProt residue positions can be highlighted on opening. The listed features can be pre-filtered by category and by a search text matched against their type, description or positions.",
       "keywords": ["UniProtKB", "AlphaFold", "Mol* viewer", "3D protein structure", "pLDDT", "PDB", "protein features", "sequence variants", "residue positions", "post-translational modifications"],
       "topics": [
-        {"id": "edam:topic_2814", "label": "Protein structure analysis"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_3120", "label": "Protein variants"},
+        {"id": "edam:topic_3510", "label": "Protein sites, features and motifs"},
+        {"id": "edam:topic_0601", "label": "Protein modifications"},
+        {"id": "edam:topic_2814", "label": "Protein structure analysis"}
       ],
       "formats": [],
       "inputs": [
@@ -1868,8 +1979,11 @@
       "description": "Queries a UniProtKB protein entry (by accession) on the ExPASy server and returns its disease and natural variants in an interactive sequence explorer. The variants are positioned along the protein sequence next to domain annotations and can be filtered by clinical significance, consequence, evidence source, disease and free-text search, with each variant linking to ClinVar, dbSNP and publications. A residue range (start/end) can be given to open the explorer zoomed on and highlighting a specific region.",
       "keywords": ["ExPASy", "UniProtKB", "protein variants", "natural variants", "disease variants", "clinical significance", "ClinVar", "dbSNP", "protein domains", "sequence position"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_3120", "label": "Protein variants"},
         {"id": "edam:topic_0199", "label": "Genetic variation"},
+        {"id": "edam:topic_3510", "label": "Protein sites, features and motifs"},
+        {"id": "edam:topic_3321", "label": "Molecular genetics"},
         {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
       "formats": [],
@@ -1898,9 +2012,11 @@
       "description": "show_reaction retrieves a Rhea biochemical reaction and presents it to the user, taking a Rhea reaction identifier (e.g. RHEA:10000 or 10000) or a Rhea search string such as ec:2.7.11.1, chebi:15422, uniprot:P31749 or free text (first hit shown). It returns the reaction's atom map (reactant atoms coloured in the products, with atom numbers), the equation with the structures of the participants, EC numbers, reaction direction(s), cross-references to GO, KEGG, MetaCyc, Reactome and M-CSA, and the reviewed UniProtKB enzymes that catalyse the reaction. It is used to inspect a reaction's chemistry together with its enzyme catalysts and links to other resources.",
       "keywords": ["Rhea", "biochemical reaction", "enzyme", "EC number", "atom mapping", "UniProtKB", "cross-reference", "ChEBI", "reaction equation"],
       "topics": [
-        {"id": "edam:topic_3292", "label": "Biochemistry"},
+        {"id": "edam:topic_0154", "label": "Small molecules"},
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
         {"id": "edam:topic_0821", "label": "Enzymes"},
-        {"id": "edam:topic_0154", "label": "Small molecules"}
+        {"id": "edam:topic_3292", "label": "Biochemistry"}
       ],
       "formats": [],
       "inputs": [
@@ -1940,8 +2056,9 @@
       "description": "STRING: Get all interaction partners for proteins retrieves all known protein-protein interactions between one or more query proteins and any other proteins in the STRING database. It can be limited with a minimum interaction score, and the network view can be set to functional, physical or regulatory, with evidence, confidence or typed flavoring. It is used to answer questions such as \"What does TP53 interact with?\".",
       "keywords": ["STRING", "protein-protein interaction", "interaction partners", "confidence score", "functional network", "physical network", "regulatory network", "evidence channels", "NCBI taxonomy"],
       "topics": [
-        {"id": "edam:topic_0128", "label": "Protein interactions"},
-        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"}
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0128", "label": "Protein interactions"}
       ],
       "formats": [],
       "inputs": [
@@ -1958,7 +2075,11 @@
     "string_create_file": {
       "description": "Tool of the STRING MCP server that writes STRING-derived results (protein lists, interaction tables, networks, enrichment results) to a downloadable file. It takes a suggested output filename with a safe extension and the STRING-derived content, which for .tsv/.csv must be a single rectangular table with one header row per entity, edge, cluster member, annotation or enrichment term. It is used only when the user explicitly asks to download, save, export or receive a file of STRING data; it does not store unrelated data or conversation transcripts.",
       "keywords": ["STRING", "protein-protein interaction", "functional enrichment", "network", "downloadable file", "export", "TSV", "CSV", "protein list"],
-      "topics": [],
+      "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0128", "label": "Protein interactions"}
+      ],
       "formats": [
         {"id": "edam:format_3475", "label": "TSV"},
         {"id": "edam:format_3752", "label": "CSV"}
@@ -1972,8 +2093,10 @@
       "description": "STRING functional enrichment analysis retrieves enriched terms for a set of proteins from the STRING database. A single protein is expanded to its 10 most likely interactors before enrichment, while two or more proteins are analysed as the exact input set. For each enriched term it returns the category, the term itself, gene and background counts, taxon, matching protein names, p-value, FDR, and enrichment scores, which are used to interpret the functional themes and pathways of a protein set.",
       "keywords": ["STRING", "functional enrichment", "proteins", "GO terms", "KEGG pathways", "FDR", "over-representation", "interactors", "taxon", "protein set analysis"],
       "topics": [
-        {"id": "edam:topic_1775", "label": "Function analysis"},
-        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"}
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0089", "label": "Ontology and terminology"},
+        {"id": "edam:topic_0085", "label": "Functional genomics"}
       ],
       "formats": [],
       "inputs": [
@@ -1994,6 +2117,8 @@
       "description": "This tool retrieves a STRING enrichment figure as an image URL for a given set of protein identifiers and a species, rendering one figure per enrichment category. Inputs are the protein identifiers, the taxon, the term category (e.g. Process/Function/Component for GO, KEGG, RCTM, PMID), and display options controlling grouping by term similarity, FDR colour palette, number of terms shown, X-axis value, and plot type (dotplot or barplot). It returns a response object containing the URL of the generated figure. It complements the STRING enrichment tool, which supplies the enriched terms and FDR values, and should be called with the same proteins and species as the network and enrichment results already shown.",
       "keywords": ["STRING", "enrichment analysis", "image URL", "figure", "protein identifiers", "GO terms", "KEGG pathway", "Reactome", "FDR", "dotplot"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
         {"id": "edam:topic_1775", "label": "Function analysis"},
         {"id": "edam:topic_0092", "label": "Data visualisation"}
       ],
@@ -2012,8 +2137,11 @@
       "description": "Retrieves curated functional annotations for a set of input proteins from the STRING database, mapping each protein to known biological terms drawn from ontologies, pathway databases, tissues, compartments and domains (e.g. Gene Ontology, KEGG, UniProt Keywords). Given one or more protein identifiers and an optional species taxon, it returns per-protein records with the STRING protein ID, preferred gene name, an annotation description/keyword, the source category (GO, KEGG, Keyword) and the functional term or ID. It is used to answer what a protein does and where it is localized, expressed or which pathways it participates in; it does not perform statistical enrichment. An optional term ID can be supplied to retrieve the full list of matching input proteins when a protein list was shortened or replaced with 'many'.",
       "keywords": ["STRING", "functional annotation", "protein function", "Gene Ontology", "KEGG pathway", "UniProt Keywords", "tissue", "subcellular localization", "protein domain"],
       "topics": [
-        {"id": "edam:topic_1775", "label": "Function analysis"},
-        {"id": "edam:topic_0078", "label": "Proteins"}
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0089", "label": "Ontology and terminology"},
+        {"id": "edam:topic_0123", "label": "Protein properties"},
+        {"id": "edam:topic_1775", "label": "Function analysis"}
       ],
       "formats": [],
       "inputs": [
@@ -2033,7 +2161,9 @@
       "description": "This tool returns documentation-style explanatory text (help/FAQ content) about the STRING resource and its features. Given an optional help topic such as enrichment scores, network edge legend, Genome-Scale Enrichment Analysis, Cytoscape, large inputs or missing proteins/species, it supplies the corresponding explanatory answer; when no topic is given, it lists the available help topics. It is used to understand what STRING does, how it should be used, and how its network and enrichment results should be interpreted.",
       "keywords": ["STRING", "help", "FAQ", "protein-protein interaction network", "network edge legend", "enrichment scores", "GSEA", "Cytoscape", "proteome annotation", "documentation"],
       "topics": [
-        {"id": "edam:topic_0128", "label": "Protein interactions"}
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_1775", "label": "Function analysis"},
+        {"id": "edam:topic_3071", "label": "Biological databases"}
       ],
       "formats": [],
       "inputs": [
@@ -2045,9 +2175,9 @@
       "description": "The STRING homology tool retrieves pairwise protein similarity scores, reported as Smith–Waterman bit scores, for one or more query proteins. When no target species is supplied the results are intra-species, while one or more NCBI taxon IDs given as target species return homologs found in those species or clades (e.g. vertebrates, yeast, plants). Bit scores below 50 are not reported and results are truncated to the top 50 proteins per input protein.",
       "keywords": ["STRING", "protein homology", "Smith-Waterman bit score", "orthologs", "homologs", "target species", "NCBI taxon", "comparative genomics", "protein similarity"],
       "topics": [
-        {"id": "edam:topic_0623", "label": "Gene and protein families"},
-        {"id": "edam:topic_0797", "label": "Comparative genomics"},
-        {"id": "edam:topic_0080", "label": "Sequence analysis"}
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0080", "label": "Sequence analysis"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"}
       ],
       "formats": [],
       "inputs": [
@@ -2069,7 +2199,9 @@
       "description": "Queries the STRING resource for direct links (URLs) to the evidence pages of protein–protein interaction pairs. It accepts a protein A identifier, one or more protein B identifiers, an optional NCBI/STRING taxon, and an optional network type (functional, physical or regulatory). The returned URLs open STRING evidence pages that display the underlying data sources (experimental results, publications and curated databases) supporting each predicted interaction; a URL can be generated even for unsupported pairs, so it is not itself an interaction verdict.",
       "keywords": ["STRING", "protein-protein interaction", "interaction evidence", "evidence page", "physical interaction", "regulatory interaction", "taxon", "network"],
       "topics": [
-        {"id": "edam:topic_0128", "label": "Protein interactions"}
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0128", "label": "Protein interactions"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"}
       ],
       "formats": [],
       "inputs": [
@@ -2085,8 +2217,10 @@
       "description": "This tool queries the STRING database for the protein–protein interactions that occur within a supplied set of query proteins, returning the interaction network among them (for a single protein, that protein together with its top 10 most likely interaction partners). Each interaction edge is reported with STRING's per-channel confidence scores and, where STRING provides them, physical and directed regulatory attributes. It is used to list and explore functional, physical or regulatory protein interaction networks for a chosen protein set, and only direct interactions are reported (STRING stores no self-interactions/homomers).",
       "keywords": ["STRING", "protein-protein interactions", "interaction network", "confidence score", "functional network", "physical interactions", "regulatory interactions", "evidence channels", "taxonomy", "interaction partners"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_0128", "label": "Protein interactions"},
-        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"}
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0121", "label": "Proteomics"}
       ],
       "formats": [],
       "inputs": [
@@ -2107,8 +2241,10 @@
       "description": "Performs network clustering on a STRING protein interaction network built from one or more protein identifiers, using Leiden (default), MCL or k-means on the given network type and interaction-confidence threshold. It returns the clustered network as an image URL, an interactive STRING network URL, and details about each detected cluster such as its color and STRING-derived functional description. It is used to split a protein interaction network into communities and inspect what functionally distinguishes them.",
       "keywords": ["STRING", "protein interaction network", "network clustering", "Leiden", "MCL", "k-means", "cluster functional description", "interaction confidence score", "species"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
         {"id": "edam:topic_0128", "label": "Protein interactions"},
-        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"}
+        {"id": "edam:topic_2259", "label": "Systems biology"}
       ],
       "formats": [
         {"id": "edam:format_3603", "label": "PNG"}
@@ -2129,9 +2265,11 @@
       "description": "Returns a stable URL to an interactive STRING network built for one or more proteins. For a single protein the network shows the protein and its top 10 most likely interactors; for several proteins it shows all known interactions within the query set. Optional numeric values supplied per protein (fold change, effect size, score) are rendered as colored halos around the nodes, so protein-level measurements can be overlaid on the interaction network; the resulting link is meant to be displayed as a hyperlink rather than a raw URL.",
       "keywords": ["STRING", "protein-protein interaction", "interaction network", "interactome", "network visualisation", "confidence score", "functional network", "physical network", "regulatory network", "interactive link"],
       "topics": [
-        {"id": "edam:topic_0128", "label": "Protein interactions"},
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
-        {"id": "edam:topic_0092", "label": "Data visualisation"}
+        {"id": "edam:topic_0128", "label": "Protein interactions"},
+        {"id": "edam:topic_0092", "label": "Data visualisation"},
+        {"id": "edam:topic_0121", "label": "Proteomics"}
       ],
       "formats": [],
       "inputs": [
@@ -2147,8 +2285,10 @@
       "description": "This STRING tool tests whether a user-supplied set of proteins forms a network that is enriched in protein–protein interactions relative to the background proteome-wide distribution. Given one or more protein identifiers (optionally restricted to a species and a minimum interaction confidence score), it compares the observed edges against the expected edges of a random network of the same size and reports network statistics with a p-value. It is used to judge whether a protein set is more functionally connected than expected by chance.",
       "keywords": ["STRING", "protein-protein interaction", "PPI enrichment", "interaction network", "p-value", "clustering coefficient", "node degree", "confidence score", "species taxon"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
         {"id": "edam:topic_0128", "label": "Protein interactions"},
-        {"id": "edam:topic_2269", "label": "Statistics and probability"}
+        {"id": "edam:topic_0121", "label": "Proteomics"}
       ],
       "formats": [],
       "inputs": [
@@ -2164,8 +2304,11 @@
       "description": "This tool queries the STRING database to retrieve proteins annotated with a functional term or descriptive text within a single species. It matches functional terms from sources such as GO, KEGG, Reactome, Pfam and InterPro (covering tissues, compartments, diseases, processes, pathways and domains) and returns each matched term with its category, identifier, description and the number of annotated proteins. Optionally, for one requested term it returns the full list of preferred protein names and the corresponding STRING protein identifiers. It is used to explore protein functional annotation, pathways, domains and process/disease associations in one organism at a time.",
       "keywords": ["STRING", "protein annotation", "functional term", "GO", "KEGG", "Reactome", "Pfam", "InterPro", "species", "protein identifiers"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
+        {"id": "edam:topic_0089", "label": "Ontology and terminology"},
         {"id": "edam:topic_1775", "label": "Function analysis"},
-        {"id": "edam:topic_0078", "label": "Proteins"}
+        {"id": "edam:topic_0085", "label": "Functional genomics"}
       ],
       "formats": [],
       "inputs": [
@@ -2199,7 +2342,10 @@
       "keywords": ["STRING", "protein identifier", "gene symbol", "UniProt ID", "identifier mapping", "NCBI taxonomy", "protein sequence", "protein domains", "protein metadata", "species"],
       "topics": [
         {"id": "edam:topic_0078", "label": "Proteins"},
-        {"id": "edam:topic_3345", "label": "Data identity and mapping"}
+        {"id": "edam:topic_0736", "label": "Protein folds and structural domains"},
+        {"id": "edam:topic_0121", "label": "Proteomics"},
+        {"id": "edam:topic_3345", "label": "Data identity and mapping"},
+        {"id": "edam:topic_0123", "label": "Protein properties"}
       ],
       "formats": [],
       "inputs": [
@@ -2218,8 +2364,8 @@
       "description": "Searches the STRING database with one or more amino acid sequences (plain or FASTA format) to identify matching proteins. For a given species or clade, given as an NCBI/STRING taxonomy ID, it returns the most similar STRING protein(s) based on sequence similarity. It is used when a protein identifier is unknown or cannot be resolved by string_resolve_proteins.",
       "keywords": ["STRING database", "protein sequence search", "sequence similarity", "FASTA", "amino acid sequence", "protein identification", "NCBI taxonomy ID", "species"],
       "topics": [
-        {"id": "edam:topic_0080", "label": "Sequence analysis"},
-        {"id": "edam:topic_0078", "label": "Proteins"}
+        {"id": "edam:topic_0078", "label": "Proteins"},
+        {"id": "edam:topic_0080", "label": "Sequence analysis"}
       ],
       "formats": [],
       "inputs": [
@@ -2239,6 +2385,7 @@
       "description": "Queries the STRING database to retrieve a URL to an interaction network image for one or more proteins. For a single protein the network includes the protein and its top 10 most likely interactors; for multiple proteins it includes all known interactions within the query set. Optional numeric values per protein (e.g. fold change) are drawn as colored halos to overlay protein-level measurements on the network, with adjustable species, network type/flavor, node extension, and required confidence threshold.",
       "keywords": ["STRING", "protein-protein interaction network", "interactome", "network image", "confidence score", "species taxon", "functional network", "physical network", "data visualisation", "fold change overlay"],
       "topics": [
+        {"id": "edam:topic_0078", "label": "Proteins"},
         {"id": "edam:topic_0128", "label": "Protein interactions"},
         {"id": "edam:topic_0602", "label": "Molecular interactions, pathways and networks"},
         {"id": "edam:topic_0092", "label": "Data visualisation"}
@@ -2262,6 +2409,7 @@
       "keywords": ["genome assembly", "workflow compatibility", "IWC id", "TRS id", "ploidy", "taxonomy mismatch", "Galaxy workflow", "assembly accession", "BRC Analytics"],
       "topics": [
         {"id": "edam:topic_0769", "label": "Workflows"},
+        {"id": "edam:topic_0196", "label": "Sequence assembly"},
         {"id": "edam:topic_0622", "label": "Genomics"}
       ],
       "formats": [],
@@ -2295,8 +2443,8 @@
       "description": "This tool retrieves the full details of a genome assembly from BRC Analytics, looked up by its assembly accession (for example GCF_000005845.2). It takes a single accession string as input and returns a record describing that assembly. It is used to inspect the identity and properties of a specific assembled genome.",
       "keywords": ["genome assembly", "accession", "assembly details", "NCBI", "RefSeq", "GenBank", "genome sequence", "genomics"],
       "topics": [
-        {"id": "edam:topic_0196", "label": "Sequence assembly"},
-        {"id": "edam:topic_0622", "label": "Genomics"}
+        {"id": "edam:topic_0622", "label": "Genomics"},
+        {"id": "edam:topic_0196", "label": "Sequence assembly"}
       ],
       "formats": [],
       "inputs": [
@@ -2315,8 +2463,7 @@
       "description": "Queries the workflow catalogue of BRC Analytics to find analysis workflows that are compatible with one or more given ploidy values (e.g. HAPLOID, DIPLOID, case-insensitive) and optionally restricted to an NCBI taxonomy ID. It returns the matching workflows as a structured object. Useful for selecting an appropriate analysis pipeline for an organism of a known ploidy.",
       "keywords": ["workflow compatibility", "ploidy", "haploid", "diploid", "taxonomy ID", "organism", "pipeline selection"],
       "topics": [
-        {"id": "edam:topic_0769", "label": "Workflows"},
-        {"id": "edam:topic_0622", "label": "Genomics"}
+        {"id": "edam:topic_0769", "label": "Workflows"}
       ],
       "formats": [],
       "inputs": [
@@ -2332,8 +2479,7 @@
       "description": "Retrieves a single organism record from the brc-analytics MCP server, looked up by its NCBI taxonomy ID. It takes one argument, taxonomy_id, given as a string, and returns an organism object for that taxon. Used to resolve a taxonomy identifier into the corresponding organism entry.",
       "keywords": ["organism", "taxonomy", "NCBI taxonomy ID", "taxon", "species", "lookup", "taxonomy_id"],
       "topics": [
-        {"id": "edam:topic_0637", "label": "Taxonomy"},
-        {"id": "edam:topic_0622", "label": "Genomics"}
+        {"id": "edam:topic_0637", "label": "Taxonomy"}
       ],
       "formats": [],
       "inputs": [
@@ -2352,7 +2498,8 @@
       "description": "Retrieves the sequencing runs that belong to a given SRA study (SRP*/ERP*/DRP*) or BioProject (PRJNA*/PRJEB*/PRJDB*), identified by its accession. The tool queries the SRA/BioProject resource and returns the runs associated with that study or project, with an optional cap on how many runs are returned (default 200, maximum 500). It is used to enumerate the sequencing runs of a study or project, for example as a starting point for downstream sequence analysis.",
       "keywords": ["SRA", "BioProject", "sequencing runs", "accession", "SRP", "ERP", "DRP", "PRJNA", "run metadata"],
       "topics": [
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0077", "label": "Nucleic acids"}
       ],
       "formats": [],
       "inputs": [
@@ -2410,8 +2557,10 @@
       "description": "Summarizes the whole match set of a finished Logan search over public sequencing-run metadata, given the Galaxy job id of that search. It returns aggregate numbers only: the matched-run count, organism/BioProject/study/country counts, the ten most frequent organisms, and six metadata facets whose rows also include 'other' and 'not recorded' entries. These figures are the only representative description of the search, because the pageable hit list is capped and not representative.",
       "keywords": ["Logan", "sequencing run metadata", "public sequencing data", "SRA", "BioProject", "matched runs", "cohort summary", "facet counts", "Galaxy job"],
       "topics": [
-        {"id": "edam:topic_0080", "label": "Sequence analysis"},
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
+        {"id": "edam:topic_3473", "label": "Data mining"},
+        {"id": "edam:topic_3277", "label": "Sample collections"}
       ],
       "formats": [],
       "inputs": [
@@ -2423,8 +2572,8 @@
       "description": "Returns a page of score-ranked hits from a finished Logan search, together with SRA run metadata where known. Results are addressed by a Galaxy job id taken from a Logan results URL, and can be paged with an offset and a limit (default 25, capped at 100). The tool only exposes one page at a time, so shares must be computed with logan_cohort rather than from a page of hits.",
       "keywords": ["Logan", "SRA", "Sequence Read Archive", "sequence search", "score-ranked hits", "Galaxy job id", "run metadata", "paging"],
       "topics": [
-        {"id": "edam:topic_0080", "label": "Sequence analysis"},
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0080", "label": "Sequence analysis"}
       ],
       "formats": [],
       "inputs": [
@@ -2436,8 +2585,7 @@
       "description": "Queries the status of a Logan sequence search (kmindex) job on the BRC-Analytics server. Given a Galaxy job id, it reports whether that sequence-search job has finished. It is used to poll a running search, for example before fetching results from a Logan results URL (/logan-search?job=<id>).",
       "keywords": ["Logan", "kmindex", "sequence search", "job status", "Galaxy job id", "BRC-Analytics", "polling"],
       "topics": [
-        {"id": "edam:topic_0080", "label": "Sequence analysis"},
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_0080", "label": "Sequence analysis"}
       ],
       "formats": [],
       "inputs": [
@@ -2449,7 +2597,6 @@
       "description": "This tool returns the list of Logan indexes that the logan_submit tool is able to search. Each index covers one slice of the SRA (for example GENOMIC_VRL for viral genomic runs or METAGENOMIC_ENV for environmental metagenomes); a search may name several indexes, and searching every index takes the longest. It takes no arguments and returns a JSON object holding the index names, so it is used to discover the valid index values before submitting a search.",
       "keywords": ["logan", "SRA", "index names", "sequence search", "sequencing", "metagenomics", "genomic", "viral", "Sequence Read Archive"],
       "topics": [
-        {"id": "edam:topic_0080", "label": "Sequence analysis"},
         {"id": "edam:topic_3168", "label": "Sequencing"}
       ],
       "formats": [],
@@ -2459,7 +2606,9 @@
     "logan_queue": {
       "description": "Reports the current load on the Logan search queue used by BRC-Analytics: how many searches are waiting and how many are running, how long the oldest queued search has been waiting, and recent wait times. It covers only the resource's own searches rather than the whole cluster, so it indicates how those searches are faring instead of predicting a start time. The tool takes no arguments and returns a single free-form object of queue statistics.",
       "keywords": ["Logan", "search queue", "job status", "wait time", "BRC-Analytics", "queue monitoring", "search backlog", "infrastructure status"],
-      "topics": [],
+      "topics": [
+        {"id": "edam:topic_0769", "label": "Workflows"}
+      ],
       "formats": [],
       "inputs": [],
       "outputs": []
@@ -2468,8 +2617,10 @@
       "description": "logan_submit starts an asynchronous Logan sequence search (kmindex) of a single FASTA record against named Logan indexes covering SRA data, and immediately returns a job_id without waiting for the search to finish. Callers then poll logan_job_status until completion and read logan_cohort and logan_hits. The tool accepts a k-mer sharing threshold (0.25–1.0, default 0.5) and returns the already-started job if the same search is resubmitted within ten minutes; anonymous use is subject to a per-IP hourly limit.",
       "keywords": ["Logan", "kmindex", "SRA", "sequence search", "k-mer", "metagenomics", "asynchronous job", "indexes", "threshold", "cohort"],
       "topics": [
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
+        {"id": "edam:topic_3168", "label": "Sequencing"},
         {"id": "edam:topic_0080", "label": "Sequence analysis"},
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_0622", "label": "Genomics"}
       ],
       "formats": [],
       "inputs": [
@@ -2484,6 +2635,7 @@
       "keywords": ["workflow", "IWC", "TRS", "genome assembly", "reference genome", "gene model", "sequencing data", "input resolution", "compatibility check", "RNA-seq"],
       "topics": [
         {"id": "edam:topic_0769", "label": "Workflows"},
+        {"id": "edam:topic_0196", "label": "Sequence assembly"},
         {"id": "edam:topic_0622", "label": "Genomics"}
       ],
       "formats": [],
@@ -2501,7 +2653,9 @@
       "description": "Queries the European Nucleotide Archive (ENA) for sequencing read run records associated with a given taxonomy ID, returning up to 50 run records at a time together with a has_more flag indicating whether further results exist beyond the 50-record cap. It is used to retrieve sequencing run data (and its associated metadata) for an organism of interest.",
       "keywords": ["ENA", "European Nucleotide Archive", "sequencing runs", "read run records", "taxonomy ID", "has_more", "metadata", "sequence archive"],
       "topics": [
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_0077", "label": "Nucleic acids"},
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0622", "label": "Genomics"}
       ],
       "formats": [],
       "inputs": [
@@ -2541,8 +2695,7 @@
       "description": "The tool (brc-analytics server, search_organisms) looks up organisms catalogued in the BRC resources by name, taxonomy identifier or taxonomic group, and returns the matching organisms together with their taxonomy, the number of available assemblies and priority information. It is used to find the right organism/taxon entry before browsing or analysing its genomic data.",
       "keywords": ["BRC", "organisms", "taxonomy", "taxon search", "assembly count", "priority", "organism name", "taxonomic group", "genomics resource catalogue"],
       "topics": [
-        {"id": "edam:topic_0637", "label": "Taxonomy"},
-        {"id": "edam:topic_0622", "label": "Genomics"}
+        {"id": "edam:topic_0637", "label": "Taxonomy"}
       ],
       "formats": [],
       "inputs": [
@@ -2561,7 +2714,8 @@
       "description": "Searches a local mirror of the Sequence Read Archive (SRA) for public sequencing runs matching a given organism, with optional facet filters on assay type, sequencing platform, country and release date. Fast structured \"what data exists\" queries over runs, e.g. listing RNA-Seq or WGS runs for a species.",
       "keywords": ["SRA", "sequencing runs", "metadata search", "organism", "NCBI taxonomy", "assay type", "sequencing platform", "RNA-Seq", "WGS", "ChIP-Seq"],
       "topics": [
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0622", "label": "Genomics"}
       ],
       "formats": [],
       "inputs": [
@@ -2581,7 +2735,9 @@
       "description": "Provides a snapshot of the Sequence Read Archive (SRA) data available for a given organism, given as a scientific name or NCBI taxonomy ID. It returns aggregate statistics: the total number of runs, the top sequencing platforms, assay types and countries, recent submission activity, and the largest BioProjects ranked by run count. Used as a first-step call to gauge how much sequencing data exists for a pathogen or other organism.",
       "keywords": ["SRA", "Sequence Read Archive", "sequencing runs", "BioProject", "NCBI taxonomy", "pathogen", "data summary", "submission activity"],
       "topics": [
-        {"id": "edam:topic_3168", "label": "Sequencing"}
+        {"id": "edam:topic_3168", "label": "Sequencing"},
+        {"id": "edam:topic_0637", "label": "Taxonomy"},
+        {"id": "edam:topic_3301", "label": "Microbiology"}
       ],
       "formats": [],
       "inputs": [

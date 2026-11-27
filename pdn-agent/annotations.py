@@ -48,7 +48,11 @@ class Annotation(BaseModel):
         "", description="2 to 4 sentences: the resource queried, the data returned, and what it is used for"
     )
     keywords: list[str] = Field([], description="5 to 10 search keywords: resource, entities, organisms, methods")
-    topics: list[Term] = Field([], description="1 to 3 EDAM topic terms")
+    topics: list[Term] = Field(
+        [],
+        description="EDAM topic terms of the kinds of entities described by the data returned by the tool, and of "
+        "its scientific domain. All the terms that apply",
+    )
     formats: list[Term] = Field(
         [], description="EDAM format terms of content returned inside the JSON result, e.g. FASTA. Not JSON itself"
     )
@@ -122,8 +126,11 @@ def annotation_prompt(edam: dict[str, str]) -> str:
         "term that is certainly right, and leave a term out when none fits: no term is better than a wrong one.\n"
         "Only describe what the name, description and schemas of the tool state, do not guess fields or behaviors, "
         "and never make up the name of a returned field.\n"
-        "Topics: the scientific domain of the data, not `Biological databases` unless the tool is about a database "
-        "itself. `Data visualisation` for a tool showing a view to the user.\n"
+        "Topics: every topic term that applies, without a limit on their number. First the kinds of entities "
+        "described by the data returned (e.g. `Proteins`, `Gene transcripts`, `Small molecules`, `Genetic variation`, "
+        "`Molecular interactions, pathways and networks`), one term for each kind, then the scientific domain of "
+        "the data. No broad term such as `Biology`, `Medicine` or `Bioinformatics` when a narrower one applies. "
+        "Do not use `Biological databases` unless the tool is about a database itself.\n"
         "Data terms: the most specific identifier or name term (e.g. `NCBI taxonomy ID`, `Gene symbol`, `UniProt "
         "accession`), `Accession` or `Identifier` when EDAM has none. `Keyword` for a search text, `Query script` "
         "for a query in a query language, `Text` for a question in natural language. No term for counts, dates, "

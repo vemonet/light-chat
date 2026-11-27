@@ -2,10 +2,11 @@
 
 At startup each tool is stored with the embedding of its description and of its annotation in the reference file
 (`annotations.py`). Tools already indexed with the same text are skipped. The embedding model runs locally with
-fastembed.
+fastembed. With several worker processes, a file lock lets one of them index at a time.
 """
 
 import asyncio
+import fcntl
 import logging
 import threading
 from dataclasses import dataclass
@@ -107,6 +108,20 @@ class ToolIndex:
         return describe_tool(url, tool, self.annotation(server_id, tool))
 
     async def build(self) -> None:
+        """Bring the index up to date with the tools of the servers, one worker process of the app at a time: the
+        first one embeds the tools, the others wait for it and find them indexed"""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        # Lock on a file next to the index, released when the file is closed or the process ends
+        with self.path.with_suffix(".lock").open("w") as lock:
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    await asyncio.sleep(0.5)
+            await self.update()
+
+    async def update(self) -> None:
         """Embed the tools of the servers that are new or whose text changed, and remove the ones the servers no
         longer have"""
         db = await lancedb.connect_async(self.path)
