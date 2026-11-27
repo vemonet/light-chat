@@ -1,3 +1,5 @@
+import type { JsonSchema, McpParamTerm, McpTerm } from "./types.ts";
+
 export const uid = () => Math.random().toString(36).slice(2, 12);
 
 /** Readable tool name: get_weather or getWeather become "Get weather" */
@@ -54,4 +56,57 @@ export function applyPatch<T>(doc: T, ops: PatchOperation[]): T {
     }
   }
   return root;
+}
+
+/**
+ * Text without the line breaks inside its paragraphs, e.g. the description of a tool from a docstring wrapped at a
+ * line width. Kept: blank lines, lines indented or starting a list item, and the line after a colon
+ */
+export const unwrap = (text: string) => text.trim().replace(/([^\n:])\n(?![\s\-*\d])/g, "$1 ");
+
+/** Short type of a JSON schema, e.g. `string`, `integer[]`, `"a" | "b"` or `string | null` */
+export function schemaType(schema: JsonSchema | undefined): string {
+  if (!schema) return "";
+  if (schema.enum) return schema.enum.map((v) => JSON.stringify(v)).join(" | ");
+  if (schema.const !== undefined) return JSON.stringify(schema.const);
+  const union = schema.anyOf ?? schema.oneOf;
+  if (union) return [...new Set(union.map(schemaType).filter(Boolean))].join(" | ");
+  if (Array.isArray(schema.type)) return schema.type.join(" | ");
+  if (schema.type === "array") {
+    const items = schemaType(schema.items) || "any";
+    return `${items.includes(" | ") ? `(${items})` : items}[]`;
+  }
+  // Name of a referenced definition, e.g. `Protein` for `#/$defs/Protein`
+  return schema.type ?? schema.$ref?.split("/").pop() ?? "";
+}
+
+/** Argument or result field of a tool, from its JSON schema and the term for its data type */
+export interface ToolField {
+  name: string;
+  type: string;
+  required: boolean;
+  description?: string;
+  /** Default value as JSON */
+  default?: string;
+  term?: McpTerm;
+}
+
+/**
+ * Fields of the JSON schema of the arguments or result of a tool, with the term given for each. Terms of fields the
+ * schema does not list at its top level, e.g. nested ones named by their path, follow with only their term
+ */
+export function toolFields(schema: JsonSchema | undefined, terms: McpParamTerm[] = []): ToolField[] {
+  const properties = schema?.properties ?? {};
+  const required = new Set(schema?.required);
+  const termOf = new Map(terms.map((t) => [t.name, t.data]));
+  const fields = Object.entries(properties).map(([name, s]) => ({
+    name,
+    type: schemaType(s),
+    required: required.has(name),
+    description: s.description,
+    default: s.default === undefined ? undefined : JSON.stringify(s.default),
+    term: termOf.get(name),
+  }));
+  const nested = terms.filter((t) => !(t.name in properties));
+  return [...fields, ...nested.map((t) => ({ name: t.name, type: "", required: false, term: t.data }))];
 }

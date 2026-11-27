@@ -1,11 +1,9 @@
-"""JSON-LD document of the tools of MCP servers: their MCP definition, typed with EDAM terms.
+"""JSON description of the tools of MCP servers: their MCP definition, typed with EDAM terms.
 
 The EDAM terms of the tools are in the reference file `annotations.json`, kept in git to be reviewed and edited. It is
 filled by `annotate.py`: a model picks the topics of a tool, the formats it returns and the data types of its inputs
 and outputs among the EDAM terms listed in its prompt. Terms not in this list are dropped, and the labels are the ones
-of EDAM. The document of a tool is its MCP definition with these terms, as a Bioschemas ComputationalTool
-(https://bioschemas.org/profiles/ComputationalTool): a schema.org `SoftwareApplication` with `FormalParameter` inputs
-and outputs.
+of EDAM. The description of a tool is its MCP definition with these terms and the URL of its server.
 """
 
 import asyncio
@@ -25,28 +23,11 @@ EDAM_URL = "https://edamontology.org/EDAM.tsv"
 # Branches of EDAM listed to the model, the prefix of their identifiers, e.g. `data_2044`
 EDAM_BRANCHES = ("topic", "data", "format")
 
-# Terms of the tool documents. The keys of the MCP definition that are not here (`inputSchema`, `outputSchema`,
-# `annotations`...) are not RDF, and ignored by JSON-LD processors
-CONTEXT: dict[str, Any] = {
-    "schema": "https://schema.org/",
-    "edam": "http://edamontology.org/",
-    "name": "schema:name",
-    "title": "schema:alternateName",
-    "description": "schema:description",
-    "url": {"@id": "schema:url", "@type": "@id"},
-    "topics": "schema:applicationSubCategory",
-    "formats": "schema:encodingFormat",
-    "input": "https://bioschemas.org/properties/input",
-    "output": "https://bioschemas.org/properties/output",
-    "data": "schema:additionalType",
-    "label": "http://www.w3.org/2000/01/rdf-schema#label",
-}
-
 
 class Term(BaseModel):
     """Term of EDAM"""
 
-    id: str = Field(description="Identifier copied from the lists, e.g. `data_2044`")
+    id: str = Field(description="Identifier of the term in the lists with the `edam:` prefix, e.g. `edam:data_2044`")
     label: str = Field(description="Label of the term in the lists")
 
 
@@ -161,17 +142,18 @@ def tool_prompt(server: str, tool: Tool) -> str:
 
 
 def ground(annotation: Annotation, edam: dict[str, str]) -> Annotation:
-    """Drop the terms that are not in EDAM, and set the labels of the others from EDAM"""
+    """Drop the terms that are not in EDAM, and set the `edam:` prefixed identifier and the label of the others
+    from EDAM"""
 
     def edam_term(term: Term | None, branch: str) -> Term | None:
         if term is None:
             return None
-        # Models also write `edam:data_2044` or the full IRI
+        # Identifier in the lists, models also write it without the prefix or as the full IRI
         id = re.split(r"[:/]", term.id)[-1]
         if id not in edam or not id.startswith(f"{branch}_"):
             # Wrong number with the right label: the term with this label
             id = next((i for i, label in edam.items() if label == term.label and i.startswith(f"{branch}_")), None)
-        return Term(id=id, label=edam[id]) if id else None
+        return Term(id=f"edam:{id}", label=edam[id]) if id else None
 
     def edam_terms(terms: list[Term], branch: str) -> list[Term]:
         grounded = [t for term in terms if (t := edam_term(term, branch))]
@@ -203,30 +185,16 @@ class Annotator:
         return ground(result.output, self.edam)
 
 
-def term_node(term: Term) -> dict[str, str]:
-    """JSON-LD node of an EDAM term with its label, the identifiers being numbers, e.g. `edam:data_2044`"""
-    return {"@id": f"edam:{term.id}", "label": term.label}
-
-
-def param_nodes(params: list[ParamAnnotation]) -> list[dict[str, Any]]:
-    """Arguments or fields with their EDAM data term: their description is in the JSON schemas of the tool"""
-    return [{"name": p.name, "data": term_node(p.data)} for p in params]
-
-
-def tool_jsonld(url: str, tool: Tool, annotation: Annotation | None = None) -> dict[str, Any]:
-    """JSON-LD document of a tool of the MCP server at this URL: its MCP definition, with the EDAM terms of its
-    annotation if it has one. Without `@context`, which is `CONTEXT`"""
+def describe_tool(server_url: str, tool: Tool, annotation: Annotation | None = None) -> dict[str, Any]:
+    """Description of a tool of the MCP server at this URL: its MCP definition, with the EDAM terms of its
+    annotation if it has one"""
     annotation = annotation or Annotation()
     definition = tool.model_dump(mode="json", by_alias=True, exclude_none=True)
     doc = {
-        "@id": f"{url}#{tool.name}",
-        "@type": "schema:SoftwareApplication",
         **{k: definition.pop(k) for k in ("name", "title", "description") if k in definition},
-        "url": url,
-        "topics": [term_node(t) for t in annotation.topics],
-        "formats": [term_node(t) for t in annotation.formats],
-        "input": param_nodes(annotation.inputs),
-        "output": param_nodes(annotation.outputs),
+        "serverUrl": server_url,
+        # Terms as in the reference file. Only the arguments and fields with a term, the others are in the schemas
+        **annotation.model_dump(include={"topics", "formats", "inputs", "outputs"}),
         # Rest of the MCP definition: schemas, hints
         **definition,
     }

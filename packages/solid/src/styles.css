@@ -1411,25 +1411,49 @@
   height: 14px;
 }
 
-/* MCP servers list: status dot, name and number of tools, URL under them */
+/* MCP servers list: status dot, name and number of tools, URL under them. The padding is in the list, so the pointer
+   stays in it until the edge of the popover on its way to the panels */
 .lc-popover:has(.lc-servers) {
   width: 300px;
+  padding: 0;
 }
 
-.lc-servers ul {
+.lc-servers {
+  padding: 14px;
+}
+
+.lc-servers > ul {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 10px 0 0;
+  gap: 2px;
+  margin: 6px -8px -6px;
   padding: 0;
   list-style: none;
 }
 
 .lc-server {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  /* Last column for the chevron, kept when there is none so the numbers of tools stay aligned */
+  grid-template-columns: auto 1fr auto 12px;
   align-items: center;
   column-gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  outline: 0;
+}
+
+/* Server whose tools are listed on the side */
+.lc-server[tabindex]:hover,
+.lc-server:focus-visible,
+.lc-server.lc-on {
+  background: var(--lc-hover);
+}
+
+.lc-server svg {
+  width: 12px;
+  height: 12px;
+  color: var(--lc-muted);
+  rotate: -90deg;
 }
 
 .lc-server-dot {
@@ -1469,6 +1493,154 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   user-select: all;
+}
+
+/* Panels opened on the side of the servers list, in the top layer (see McpServers.tsx) */
+.lc-flyout {
+  position: fixed;
+  /* Measured at the viewport corner, before being moved next to the row it opens from */
+  inset: 0 auto auto 0;
+  margin: 0;
+  max-width: calc(100vw - 16px);
+  border: 1px solid var(--lc-border);
+  border-radius: 14px;
+  background: var(--lc-input-bg);
+  color: var(--lc-fg);
+  box-shadow: 0 8px 28px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.4));
+  font-size: 13px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+/* Tools of a server */
+.lc-tools {
+  width: 240px;
+  max-height: min(420px, calc(100vh - 16px));
+  padding: 4px;
+}
+
+.lc-tools ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lc-tools li {
+  overflow: hidden;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-family: var(--lc-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  outline: 0;
+}
+
+.lc-tools li:hover,
+.lc-tools li:focus-visible,
+.lc-tools li.lc-on {
+  background: var(--lc-hover);
+}
+
+/* Details of a tool: name, hints, description, terms, arguments and result fields */
+.lc-tool {
+  width: 380px;
+  max-height: min(560px, calc(100vh - 16px));
+  padding: 14px;
+}
+
+.lc-tool:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lc-tool-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lc-tool-name strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lc-tool code {
+  color: var(--lc-muted);
+  font-family: var(--lc-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.lc-tool p {
+  margin: 0;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lc-tool h4 {
+  margin: 0 0 6px;
+  color: var(--lc-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lc-tool-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lc-tool-chips span,
+.lc-tool-term {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--lc-surface);
+  font-size: 11px;
+}
+
+.lc-tool-hints span {
+  border: 1px solid var(--lc-border);
+  background: none;
+  color: var(--lc-muted);
+}
+
+.lc-tool-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lc-tool-fields li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.lc-tool-fields code {
+  color: var(--lc-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lc-tool-type {
+  color: var(--lc-muted);
+  font-family: var(--lc-mono);
+  font-size: 11px;
+}
+
+.lc-tool-fields p {
+  flex-basis: 100%;
+  color: var(--lc-muted);
+  font-size: 12px;
 }
 
 .lc-field {

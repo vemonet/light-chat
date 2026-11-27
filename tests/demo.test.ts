@@ -129,6 +129,34 @@ test("model, effort, API key and files picked by the user are sent to the backen
   expect(await page.getByRole("button", { name: "Model" }).innerText()).toBe("gpt-5");
 });
 
+test("hovering a MCP server lists its tools, hovering a tool shows its metadata", async () => {
+  await page.getByRole("button", { name: "MCP servers" }).click();
+  await page.getByText("Weather", { exact: true }).hover();
+  const tools = page.getByRole("group", { name: "Tools of Weather" });
+  await tools.getByText("get_weather").hover();
+  const details = page.getByRole("group", { name: "Tool get_weather" });
+  await details.getByText("Current weather of a city").waitFor();
+  expect(await details.locator(".lc-tool-fields code").allTextContents()).toEqual([
+    "city",
+    "unit",
+    "temperature",
+    "conditions",
+  ]);
+  await details.getByText("Geographic location").waitFor();
+  // On the right of the list of tools, itself on the right of the servers
+  const [popover, list, panel] = await Promise.all(
+    [page.locator(".lc-popover"), tools, details].map((l) => l.boundingBox()),
+  );
+  expect(list!.x).toBeGreaterThan(popover!.x + popover!.width);
+  expect(panel!.x).toBeGreaterThan(list!.x + list!.width);
+
+  // Another tool replaces the details, the panels close with the popover
+  await tools.getByText("show_weather").hover();
+  await page.getByRole("group", { name: "Tool show_weather" }).getByText("Interactive view", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await tools.waitFor({ state: "detached" });
+});
+
 test("the user can stop a response while it streams", async () => {
   await page.getByRole("button", { name: "What is the weather in Lausanne?" }).click();
   await page.getByRole("button", { name: "Stop" }).click();

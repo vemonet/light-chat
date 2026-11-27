@@ -37,7 +37,8 @@ WORKDIR /app/pdn-agent
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000
 # Number of uvicorn worker processes. One: the NCBI, GEO and PubMed tools pace their requests to the NCBI limit
-# per IP (3/s, 10/s with NCBI_API_KEY) within a process, each worker would add its own share
+# per IP (3/s, 10/s with NCBI_API_KEY) within a process, each worker would add its own share.
+# Override it in .env, e.g. WEB_CONCURRENCY=4 with NCBI_API_KEY set
 ENV WEB_CONCURRENCY=1
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/info')"
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

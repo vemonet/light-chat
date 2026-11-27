@@ -76,7 +76,10 @@ const chat = new Chat("chat", {
   attachments: true, // show the + button to attach files
   // MCP servers of the agent listed with their number of tools from a button in the toolbar, or the URL of a JSON
   // object with a `mcpServers` list, e.g. "info" returning { mcpServers: [{ id: "string", url: "...", tools: 12 }] }.
-  // `tools` is the number of tools, or the list of the tools which is then counted
+  // `tools` is the number of tools, or the list of the tools. With the list, hovering a server shows its tools, and
+  // hovering a tool its metadata: MCP definition (`name`, `title`, `description`, `inputSchema`, `outputSchema`,
+  // `annotations`), and optional terms describing it (`topics`, `formats`, and `inputs`, `outputs` for its fields),
+  // see `McpToolInfo`
   mcpServers: [{ id: "string", url: "https://mcp.string-db.org/", tools: 12 }],
   history: true, // conversation history sidebar, false to disable, or your own HistoryStore
   sidebarOpen: false, // open the sidebar on first visit, then the user choice is remembered

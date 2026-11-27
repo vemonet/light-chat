@@ -4,7 +4,8 @@ import type { FilePart } from "../types.ts";
 import { PlusIcon, ReturnIcon, StopIcon } from "./icons.tsx";
 import { FileChip } from "./Parts.tsx";
 import { Tooltip } from "./Tooltip.tsx";
-import { ApiKeySetting, EffortSetting, McpServersSetting, ModelSetting } from "./Settings.tsx";
+import { McpServersSetting } from "./McpServers.tsx";
+import { ApiKeySetting, EffortSetting, ModelSetting } from "./Settings.tsx";
 
 const readFile = (file: File) =>
   new Promise<FilePart>((resolve, reject) => {

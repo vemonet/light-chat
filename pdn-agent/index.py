@@ -20,7 +20,7 @@ from fastembed.common.model_description import ModelSource, PoolingType
 from mcp.server.mcpserver import Context, MCPServer
 from mcp_types import Tool
 
-from annotations import CONTEXT, Annotation, Annotations, tool_jsonld
+from annotations import Annotation, Annotations, describe_tool
 
 logger = logging.getLogger(__name__)
 
@@ -77,8 +77,8 @@ class Embedder:
     async def embed_documents(self, texts: list[str]) -> list[list[float]]:
         return await asyncio.to_thread(self.embed, [f"passage: {t}" for t in texts])
 
-    async def embed_query(self, query: str) -> list[float]:
-        return (await asyncio.to_thread(self.embed, [f"query: {query}"]))[0]
+    async def embed_queries(self, queries: list[str]) -> list[list[float]]:
+        return await asyncio.to_thread(self.embed, [f"query: {q}" for q in queries])
 
 
 def sql_list(values: list[str]) -> str:
@@ -102,9 +102,9 @@ class ToolIndex:
         return self.annotations.get(server_id, {}).get(tool.name)
 
     def describe(self, server_id: str, tool: Tool, base_url: str = "") -> dict[str, Any]:
-        """JSON-LD document of a tool without its `@context`, with the URL of its server resolved against the base URL"""
+        """Description of a tool, with the URL of its server resolved against the base URL"""
         url = urljoin(base_url, self.servers[server_id].url)
-        return tool_jsonld(url, tool, self.annotation(server_id, tool))
+        return describe_tool(url, tool, self.annotation(server_id, tool))
 
     async def build(self) -> None:
         """Embed the tools of the servers that are new or whose text changed, and remove the ones the servers no
@@ -162,19 +162,25 @@ class ToolIndex:
             await self.table.add(data)
             logger.info(f"Indexed {len(data)} tools of the {server_id} MCP server")
 
-    async def search(self, query: str, limit: int = 5, base_url: str = "") -> list[dict[str, Any]]:
-        """JSON-LD documents of the tools closest to the query among the ones of the connected servers, with a score"""
-        if self.table is None:
+    async def search(self, queries: list[str], limit: int = 5, base_url: str = "") -> list[dict[str, Any]]:
+        """Descriptions of the tools closest to each query among the ones of the connected servers, with a
+        score. The hits of the queries follow each other, up to the limit for each query, and a tool found by several
+        queries is returned once with its highest score"""
+        if self.table is None or not queries:
             return []
-        vector = await self.embedder.embed_query(query)
-        search = self.table.query().nearest_to(vector).distance_type("cosine")
-        rows = await search.where(f"server IN ({sql_list(list(self.servers))})").select(["id"]).limit(limit).to_list()
+        servers = sql_list(list(self.servers))
+        # Highest score of each tool found, by ID, in the order they are found
+        scores: dict[str, float] = {}
+        for vector in await self.embedder.embed_queries(queries):
+            search = self.table.query().nearest_to(vector).distance_type("cosine")
+            for row in await search.where(f"server IN ({servers})").select(["id"]).limit(limit).to_list():
+                scores[row["id"]] = max(scores.get(row["id"], -1.0), round(1 - row["_distance"], 3))
         tools = {f"{sid}/{t.name}": (sid, t) for sid, server in self.servers.items() for t in server.tools}
         return [
-            {"@context": CONTEXT, **self.describe(sid, tool, base_url), "score": round(1 - row["_distance"], 3)}
-            for row in rows
+            {**self.describe(sid, tool, base_url), "score": score}
+            for id, score in scores.items()
             # Not the tools a server had when indexed and no longer lists
-            for sid, tool in [tools.get(row["id"]) or (None, None)]
+            for sid, tool in [tools.get(id) or (None, None)]
             if sid and tool
         ]
 
@@ -190,21 +196,22 @@ def index_server(index: ToolIndex) -> MCPServer:
     )
 
     @server.tool()
-    async def search_resources(input_query: str, ctx: Context, limit: int = 5) -> list[dict[str, Any]]:
+    async def search_resources(input: list[str], ctx: Context, limit: int = 5) -> list[dict[str, Any]]:
         """Search the tools of MCP servers giving access to biological data resources.
 
         Args:
-            input_query: What is searched, in natural language, e.g. "antimicrobial resistance genes of bacterial
-                isolates" or "protein-protein interactions"
-            limit: Maximum number of results
+            input: What is searched, in natural language, one query per kind of data needed, e.g.
+                ["antimicrobial resistance genes of bacterial isolates", "protein-protein interactions"]
+            limit: Maximum number of results for each query
 
         Returns:
-            The closest tools as JSON-LD documents: their name, description, input and output schemas, the `url` of
-            their MCP server, a similarity `score`, and EDAM terms for their `topics`, the `formats` they return and
-            the data type of their `input` arguments and `output` fields.
+            The closest tools of each query, a tool found by several queries once: their name, description, input
+            and output schemas, the `serverUrl` of their MCP server, a similarity `score` (the highest one when found
+            by several queries), and EDAM terms for their `topics`, the `formats` they return and the `data` type of
+            their `inputs` arguments and `outputs` fields.
         """
         request = ctx.request_context.request
         # Their own server is next to this one, also behind a reverse proxy
-        return await index.search(input_query, limit, str(request.base_url) if request else "")
+        return await index.search(input, limit, str(request.base_url) if request else "")
 
     return server

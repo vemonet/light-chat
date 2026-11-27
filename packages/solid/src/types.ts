@@ -159,13 +159,67 @@ export interface ModelOption {
   defaultEffort?: string;
 }
 
+/** Term describing a tool, e.g. `edam:data_2044` from the EDAM ontology */
+export interface McpTerm {
+  id: string;
+  label?: string;
+}
+
+/** Term for the data type of an argument or result field of a tool. The name can be a path, e.g. `items.id` */
+export interface McpParamTerm {
+  name: string;
+  data: McpTerm;
+}
+
+/** JSON schema of the arguments or result of a tool, the keywords read to list its fields */
+export interface JsonSchema {
+  type?: string | string[];
+  description?: string;
+  default?: unknown;
+  enum?: unknown[];
+  const?: unknown;
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  items?: JsonSchema;
+  anyOf?: JsonSchema[];
+  oneOf?: JsonSchema[];
+  $ref?: string;
+}
+
+/** Tool of a MCP server: its MCP definition, and optionally terms describing it and its fields */
+export interface McpToolInfo {
+  name: string;
+  title?: string;
+  description?: string;
+  inputSchema?: JsonSchema;
+  outputSchema?: JsonSchema;
+  /** Hints of the MCP definition */
+  annotations?: {
+    readOnlyHint?: boolean;
+    destructiveHint?: boolean;
+    idempotentHint?: boolean;
+    openWorldHint?: boolean;
+  };
+  /** A `ui.resourceUri` marks a tool showing an interactive view (MCP Apps) */
+  _meta?: { ui?: { resourceUri?: string } };
+  topics?: McpTerm[];
+  /** Formats of the data returned */
+  formats?: McpTerm[];
+  /** Data type of the arguments, and of the result fields */
+  inputs?: McpParamTerm[];
+  outputs?: McpParamTerm[];
+}
+
 /** MCP server used by the agent, listed with its number of tools in the toolbar */
 export interface McpServerInfo {
   id: string;
   /** Endpoint of the server, relative to the URL the list was fetched from */
   url?: string;
-  /** Number of tools, or the list of tools with their metadata, null when the server is unavailable */
-  tools?: number | unknown[] | null;
+  /**
+   * Number of tools, or the list of tools with their metadata, shown when hovering the server. Null when the server
+   * is unavailable
+   */
+  tools?: number | McpToolInfo[] | null;
 }
 
 /** "auto" follows the OS preference */

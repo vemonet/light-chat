@@ -83,6 +83,44 @@
             effort: { apply: (req, effort) => req.url.searchParams.set("effort", effort) },
           },
           themeSwitch: true,
+          // Hovering a server lists its tools, hovering a tool shows its metadata
+          mcpServers: [
+            {
+              id: "weather",
+              url: "https://example.org/weather/mcp",
+              tools: [
+                {
+                  name: "get_weather",
+                  title: "Current weather",
+                  description: "Current weather of a city: temperature, wind and conditions.",
+                  annotations: { readOnlyHint: true, openWorldHint: true },
+                  inputSchema: {
+                    type: "object",
+                    properties: {
+                      city: { type: "string", description: "Name of the city" },
+                      unit: { enum: ["celsius", "fahrenheit"], default: "celsius" },
+                    },
+                    required: ["city"],
+                  },
+                  outputSchema: {
+                    type: "object",
+                    properties: { temperature: { type: "number" }, conditions: { type: "string" } },
+                  },
+                  topics: [{ id: "edam:topic_3855", label: "Environmental sciences" }],
+                  formats: [{ id: "edam:format_3464", label: "JSON" }],
+                  inputs: [{ name: "city", data: { id: "edam:data_2732", label: "Geographic location" } }],
+                },
+                {
+                  name: "show_weather",
+                  description: "Show the weather of a city to the user in an interactive view.",
+                  _meta: { ui: { resourceUri: "ui://weather/app.html" } },
+                  inputSchema: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },
+                },
+              ],
+            },
+            { id: "calendar", url: "https://example.org/calendar/mcp", tools: 4 },
+            { id: "search", url: "https://example.org/search/mcp", tools: null },
+          ],
           examples: [
             "What is the weather in Lausanne?",
             "Write a python snippet to fetch weather data",

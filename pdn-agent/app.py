@@ -28,7 +28,7 @@ from mcp.server.context import CallNext, HandlerResult, ServerRequestContext
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import Tool
 from pydantic import BaseModel, BeforeValidator, Field, SecretStr
-from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai import Agent, ModelRetry, RunContext, ToolReturn
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
@@ -71,7 +71,7 @@ class Model(BaseModel):
 
 
 class McpServer(BaseModel):
-    """MCP server used by the agent, with the metadata of its tools (MCP definition and JSON-LD description), None
+    """MCP server used by the agent, with the metadata of its tools (MCP definition and EDAM terms), None
     when it did not answer at startup"""
 
     id: str
@@ -161,6 +161,16 @@ class AppsToolset(UIToolset):
         return result if ui_meta(tool).get("resourceUri") else result.return_value
 
 
+class IndexToolset(MCPToolset[Any]):
+    """MCP server searching the index, the tools it finds are loaded for the model when deferred loading hides them"""
+
+    async def call_tool(
+        self, name: str, tool_args: dict[str, Any], ctx: RunContext[Any], tool: ToolsetTool[Any]
+    ) -> Any:
+        results = await super().call_tool(name, tool_args, ctx, tool)
+        return ToolReturn(return_value=results, tools=[r["name"] for r in results])
+
+
 # MCP server of this app, called in-process
 local_toolset = AppsToolset(mcp, id=mcp.name)
 remote_toolsets = [AppsToolset(url, id=id) for id, url in REMOTE_MCP_SERVERS.items()]
@@ -186,13 +196,20 @@ tool_index = ToolIndex(
     load_annotations(settings.annotations_file),
 )
 index_mcp = index_server(tool_index)
+# MCP server of the index, called in-process as the one of this app
+index_toolset = IndexToolset(index_mcp, id=index_mcp.name)
+index_tools = {t.name: index_mcp.name for t in index_mcp._tool_manager.list_tools()}
+tool_servers.update(index_tools)
 
 
-# Toolsets of the agent: the remote ones combined from the list filled at startup, read by each run. Their tools are
-# marked for deferred loading (tool search) if enabled
-toolsets: list[AbstractToolset[Any]] = [local_toolset, CombinedToolset(connected_remote)]
+# Toolsets of the agent: the remote ones combined from the list filled at startup, read by each run, without the
+# ExPASy tool named as the search of the index. Their tools are marked for deferred loading (tool search) if enabled,
+# the search of the index is always sent to the model
+remote_toolset = CombinedToolset(connected_remote).filtered(lambda _ctx, tool: tool.name not in index_tools)
+toolsets: list[AbstractToolset[Any]] = [local_toolset, remote_toolset]
 if settings.defer_tools:
     toolsets = [ts.defer_loading() for ts in toolsets]
+toolsets.append(index_toolset)
 
 
 @dataclass
@@ -244,7 +261,8 @@ async def connect_remote(stack: AsyncExitStack, ts: MCPToolset) -> list[Tool] | 
     except Exception as e:  # noqa: BLE001 - an unavailable server only costs its tools
         logger.warning(f"MCP server {server_id} unavailable: {e!r}")
         return None
-    tool_servers.update({t.name: server_id for t in tools})
+    # Not the tools named as one of this app, e.g. the search of the index
+    tool_servers.update({t.name: server_id for t in tools if t.name not in tool_servers})
     if ts.instructions:
         server_instructions[server_id] = ts.instructions
     connected_remote.append(ts)
@@ -444,7 +462,7 @@ async def favicon() -> FileResponse:
 async def info() -> Info:
     """Models available for `/chat` with their effort levels, and the MCP servers of the agent with their tools as
     read at startup (no request to the remote servers, also used as healthcheck). Each tool has its MCP definition
-    (description, input and output schemas) and its JSON-LD description from the index"""
+    (description, input and output schemas) and the EDAM terms of its annotation"""
     servers = [
         McpServer(
             id=id,
