@@ -1599,7 +1599,8 @@
 .lc-tool-term {
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--lc-surface);
+  /* Translucent, the surface color is the one of the panel in dark mode */
+  background: var(--lc-hover);
   font-size: 11px;
 }
 
@@ -1612,7 +1613,7 @@
 .lc-tool-fields {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1622,7 +1623,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 6px;
+  gap: 0 6px;
+  line-height: 1.4;
+}
+
+/* Rows with a description stay apart from the next one, rows of a single line are packed */
+.lc-tool-fields li:has(p):not(:last-child) {
+  margin-bottom: 5px;
 }
 
 .lc-tool-fields code {
@@ -1641,6 +1648,7 @@
   flex-basis: 100%;
   color: var(--lc-muted);
   font-size: 12px;
+  line-height: 1.4;
 }
 
 .lc-field {
