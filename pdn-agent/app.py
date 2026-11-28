@@ -125,9 +125,10 @@ class Settings(BaseSettings):
     feedback_log_file: Path = Path("data/feedback_logs.jsonl")
     # Hide the MCP tools from the model until it finds them with the `search_tools` tool, instead of sending them all
     defer_tools: bool = True
-    # LanceDB folder of the index of the tools of all MCP servers, searched by the MCP server on `/index/mcp`.
-    # Delete it to index the tools again. The embedding model is downloaded next to it, in `fastembed`
-    index_dir: Path = Path("data/index")
+    # LanceDB folder of the index of the tools of all MCP servers, written by `pdn-agent index`, also run when
+    # `pdn-agent serve` starts, and searched by the MCP server on `/index/mcp`. The embedding model is downloaded
+    # next to it, in `fastembed`
+    index_dir: Path = Path("data/lancedb")
     # Reference file of the EDAM terms of the tools, kept in git and filled by `annotate.py`
     annotations_file: Path = Path("annotations.json")
     # Model writing the annotations of the tools in `annotate.py`, the first of `models` by default
@@ -189,7 +190,7 @@ tool_servers = {
 server_instructions = {mcp.name: mcp.instructions} if mcp.instructions else {}
 # Number of tools of each MCP server by ID, read at startup, None for the remote ones not answering then
 server_tools: dict[str, int | None] = {}
-# Index of the tools of all the servers, built at startup, and the MCP server searching it
+# Index of the tools of all the servers, built by `pdn-agent index`, and the MCP server searching it
 tool_index = ToolIndex(
     settings.index_dir,
     Embedder(settings.index_dir.parent / "fastembed"),
@@ -275,30 +276,29 @@ def log_servers(kind: str, tools: dict[str, int]) -> None:
     logger.info(f"{len(tools)} {kind} MCP servers, {sum(tools.values())} tools: {servers}")
 
 
-async def build_index() -> None:
-    """Index the tools of the servers, an error is logged and only costs the search of the index"""
-    try:
-        await tool_index.build()
-    except Exception:
-        logger.exception("Could not index the tools of the MCP servers")
+async def connect_servers(stack: AsyncExitStack) -> dict[str, Server]:
+    """Open the sessions of the remote MCP servers until the stack closes, and return the servers that answered with
+    their tools, the local one first"""
+    # One after the other: the MCP client must be closed by the task that opened it
+    remote_tools = {ts.id or ts.label: await connect_remote(stack, ts) for ts in remote_toolsets}
+    tools = {mcp.name: await mcp.list_tools()} | {id: t for id, t in remote_tools.items() if t is not None}
+    server_tools.update({id: len(tools[id]) if id in tools else None for id in [mcp.name, *remote_tools]})
+    log_servers("local", {mcp.name: len(tools[mcp.name])})
+    log_servers("remote", {id: len(t) for id, t in tools.items() if id != mcp.name})
+    # The URL of the local server is relative like `chat`, resolved against the URL of the app
+    return {id: Server(SERVER_URLS[id], t) for id, t in tools.items()}
 
 
 # The session managers of the MCP servers, and the sessions of the remote servers, run for the whole app lifetime
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     async with AsyncExitStack() as stack, mcp.session_manager.run(), index_mcp.session_manager.run():
-        # One after the other: the MCP client must be closed by the task that opened it
-        remote_tools = {ts.id or ts.label: await connect_remote(stack, ts) for ts in remote_toolsets}
-        tools = {mcp.name: await mcp.list_tools()} | {id: t for id, t in remote_tools.items() if t is not None}
-        server_tools.update({id: len(tools[id]) if id in tools else None for id in [mcp.name, *remote_tools]})
-        log_servers("local", {mcp.name: len(tools[mcp.name])})
-        log_servers("remote", {id: len(t) for id, t in tools.items() if id != mcp.name})
-        # The tools of the servers that answered are indexed in the background, the new ones are embedded.
-        # The URL of the local server is relative like `chat`, resolved against the URL of the app
-        tool_index.servers = {id: Server(SERVER_URLS[id], t) for id, t in tools.items()}
-        indexing = asyncio.create_task(build_index())
+        tool_index.servers = await connect_servers(stack)
+        # The index is only read by the app: built by `pdn-agent serve` before it starts, and opened again when
+        # `pdn-agent index` replaces it
+        if await tool_index.open() is None:
+            logger.warning(f"No index of the tools in {tool_index.path}, build it with `pdn-agent index`")
         yield
-        indexing.cancel()
 
 
 app = FastAPI(title="Pathogen Data Network agent", lifespan=lifespan)

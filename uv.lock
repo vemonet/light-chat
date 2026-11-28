@@ -1344,7 +1344,7 @@ wheels = [
 [[package]]
 name = "pdn-agent"
 version = "0.0.1"
-source = { virtual = "pdn-agent" }
+source = { editable = "pdn-agent" }
 dependencies = [
     { name = "fastapi" },
     { name = "fastembed" },

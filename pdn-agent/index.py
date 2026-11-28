@@ -1,13 +1,15 @@
 """Index of the tools of the MCP servers of the agent in LanceDB, and the MCP server searching it.
 
-At startup each tool is stored with the embedding of its description and of its annotation in the reference file
-(`annotations.py`). Tools already indexed with the same text are skipped. The embedding model runs locally with
-fastembed. With several worker processes, a file lock lets one of them index at a time.
+`pdn-agent index`, also run by `pdn-agent serve` before the app starts, stores each tool with the embedding of its
+description and of its annotation in the reference file (`annotations.py`), in a temporary folder that replaces the
+index once checked. The vectors of the tools already indexed with the same text are reused. The embedding model runs
+locally with fastembed. The app only reads the index, and opens it again when it is replaced.
 """
 
 import asyncio
 import fcntl
 import logging
+import shutil
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +28,8 @@ from annotations import Annotation, Annotations, describe_tool
 logger = logging.getLogger(__name__)
 
 TABLE = "tools"
+# A new index replaces the previous one when it has at least this share of its tools
+HEALTHY_RATIO = 0.8
 # Embedding model, from its ONNX files on Hugging Face. It reads the first 512 tokens of a text
 EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
 EMBEDDING_DIM = 384
@@ -36,6 +40,12 @@ TextEmbedding.add_custom_model(
     normalization=True,
     sources=ModelSource(hf=EMBEDDING_MODEL),
     dim=EMBEDDING_DIM,
+)
+SCHEMA = pa.schema(
+    [
+        *(pa.field(c, pa.string()) for c in ("id", "server", "text")),
+        pa.field("vector", pa.list_(pa.float32(), EMBEDDING_DIM)),
+    ]
 )
 
 
@@ -95,9 +105,11 @@ class ToolIndex:
         self.embedder = embedder
         # Annotations of the tools by server and tool name, from the reference file
         self.annotations = annotations
-        # Servers by ID, set before building the index
+        # Servers by ID, set before building or searching the index
         self.servers: dict[str, Server] = {}
         self.table: lancedb.AsyncTable | None = None
+        # Inode and modification time of the index folder when the table was opened, others once it is replaced
+        self.opened: tuple[int, int] | None = None
 
     def annotation(self, server_id: str, tool: Tool) -> Annotation | None:
         return self.annotations.get(server_id, {}).get(tool.name)
@@ -107,87 +119,104 @@ class ToolIndex:
         url = urljoin(base_url, self.servers[server_id].url)
         return describe_tool(url, tool, self.annotation(server_id, tool))
 
-    async def build(self) -> None:
-        """Bring the index up to date with the tools of the servers, one worker process of the app at a time: the
-        first one embeds the tools, the others wait for it and find them indexed"""
+    async def open(self) -> lancedb.AsyncTable | None:
+        """Table of the index, None before the first `pdn-agent index`. Opened again when the folder of the index was
+        replaced by a new one, the table opened before reading files that are gone"""
+        try:
+            stat = self.path.stat()
+        except FileNotFoundError:
+            return self.table
+        if self.opened != (stat.st_ino, stat.st_mtime_ns):
+            db = await lancedb.connect_async(self.path)
+            self.table = await db.open_table(TABLE) if TABLE in await db.table_names() else None
+            self.opened = (stat.st_ino, stat.st_mtime_ns)
+        return self.table
+
+    async def rows(self) -> dict[str, dict[str, Any]]:
+        """Rows of the index by tool ID, none before the first indexing or when embedded by another model"""
+        if not self.path.exists():
+            return {}
+        db = await lancedb.connect_async(self.path)
+        if TABLE not in await db.table_names():
+            return {}
+        table = await db.open_table(TABLE)
+        if (await table.schema()).field("vector").type.list_size != EMBEDDING_DIM:
+            return {}
+        return {r["id"]: r for r in await table.query().to_list()}
+
+    async def build(self) -> bool:
+        """Index the tools of the servers in a temporary folder next to the index, then replace the index with it if
+        it is healthy: at least 80% of the tools of the index it replaces, e.g. not when a server with many tools is
+        unavailable. Returns False when the index is kept as it was. An app reading the index is not interrupted"""
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        # One run at a time, they share the temporary folder: e.g. `pdn-agent index` while `pdn-agent serve` starts.
         # Lock on a file next to the index, released when the file is closed or the process ends
-        with self.path.with_suffix(".lock").open("w") as lock:
+        with self.path.with_name(f"{self.path.name}.lock").open("w") as lock:
             while True:
                 try:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     break
                 except BlockingIOError:
                     await asyncio.sleep(0.5)
-            await self.update()
+            return await self.swap()
 
-    async def update(self) -> None:
-        """Embed the tools of the servers that are new or whose text changed, and remove the ones the servers no
-        longer have"""
-        db = await lancedb.connect_async(self.path)
-        if TABLE in await db.table_names():
-            self.table = await db.open_table(TABLE)
-            # Indexed with another embedding model: built again
-            if (await self.table.schema()).field("vector").type.list_size != EMBEDDING_DIM:
-                await db.drop_table(TABLE)
-                self.table = None
-        if self.table is None:
-            columns = [
-                *(pa.field(c, pa.string()) for c in ("id", "server", "text")),
-                pa.field("vector", pa.list_(pa.float32(), EMBEDDING_DIM)),
-            ]
-            self.table = await db.create_table(TABLE, schema=pa.schema(columns))
-        rows = await self.table.query().select(["id", "server", "text"]).to_list()
-        indexed = {r["id"]: r for r in rows}
-
-        # Text of the tools by server, embedded when it is new or changed, e.g. after an edit of the annotation
-        texts = {
-            sid: {t.name: index_text(sid, t, self.annotation(sid, t)) for t in server.tools}
-            for sid, server in self.servers.items()
-        }
-        todo = {
-            sid: {name: text for name, text in tools.items() if indexed.get(f"{sid}/{name}", {}).get("text") != text}
-            for sid, tools in texts.items()
-        }
-        # Rows of the changed tools, and of the tools removed from a server (not the ones of an unavailable server)
-        stale = [
-            key
-            for key, row in indexed.items()
-            for name in [key.split("/", 1)[1]]
-            if row["server"] in texts and (name not in texts[row["server"]] or name in todo[row["server"]])
-        ]
-        if stale:
-            await self.table.delete(f"id IN ({sql_list(stale)})")
+    async def swap(self) -> bool:
+        """Write the new index in the temporary folder and swap it with the index, see `build`"""
+        tmp, old = (self.path.with_name(f"{self.path.name}-{suffix}") for suffix in ("tmp", "old"))
+        # Folders left by an interrupted run
+        for folder in (tmp, old):
+            shutil.rmtree(folder, ignore_errors=True)
+        previous = await self.rows()
 
         missing = [f"{sid}/{t.name}" for sid, s in self.servers.items() for t in s.tools if not self.annotation(sid, t)]
         if missing:
             logger.warning(f"{len(missing)} tools without annotation, add them with annotate.py: {', '.join(missing)}")
-        if not any(todo.values()):
-            logger.info(f"Index of {sum(map(len, texts.values()))} tools up to date")
-            return
+        # Server and text of the tools by ID. Embedded: the new tools and the ones whose text changed, e.g. after an
+        # edit of the annotation. The others keep their vector
+        texts = {
+            f"{sid}/{t.name}": (sid, index_text(sid, t, self.annotation(sid, t)))
+            for sid, server in self.servers.items()
+            for t in server.tools
+        }
+        todo = [id for id, (_, text) in texts.items() if previous.get(id, {}).get("text") != text]
+        embedded = await self.embedder.embed_documents([texts[id][1] for id in todo]) if todo else []
+        vectors = dict(zip(todo, embedded, strict=True))
+        data = [
+            {"id": id, "server": sid, "text": text, "vector": vectors[id] if id in vectors else previous[id]["vector"]}
+            for id, (sid, text) in texts.items()
+        ]
 
-        for server_id, tools in todo.items():
-            if not tools:
-                continue
-            vectors = await self.embedder.embed_documents(list(tools.values()))
-            data = [
-                {"id": f"{server_id}/{name}", "server": server_id, "text": text, "vector": vector}
-                for (name, text), vector in zip(tools.items(), vectors, strict=True)
-            ]
-            await self.table.add(data)
-            logger.info(f"Indexed {len(data)} tools of the {server_id} MCP server")
+        # New index written next to the current one, and counted from what was written
+        db = await lancedb.connect_async(tmp)
+        table = await db.create_table(TABLE, data=data or None, schema=SCHEMA)
+        count = await table.count_rows()
+        if count < HEALTHY_RATIO * len(previous):
+            shutil.rmtree(tmp)
+            logger.error(
+                f"Index of {len(previous)} tools in {self.path} kept as it was: the new one only has {count} tools, "
+                f"less than {HEALTHY_RATIO:.0%} of them"
+            )
+            return False
+        # Swap the folders, the previous index is removed once the new one is in place
+        if self.path.exists():
+            self.path.rename(old)
+        tmp.rename(self.path)
+        shutil.rmtree(old, ignore_errors=True)
+        logger.info(f"Indexed {count} tools in {self.path}, {len(todo)} embedded")
+        return True
 
     async def search(self, queries: list[str], limit: int = 5, base_url: str = "") -> list[dict[str, Any]]:
         """Descriptions of the tools closest to each query among the ones of the connected servers, with a
         score. The hits of the queries follow each other, up to the limit for each query, and a tool found by several
         queries is returned once with its highest score"""
-        if self.table is None or not queries:
+        table = await self.open()
+        if table is None or not queries:
             return []
         servers = sql_list(list(self.servers))
         # Highest score of each tool found, by ID, in the order they are found
         scores: dict[str, float] = {}
         for vector in await self.embedder.embed_queries(queries):
-            search = self.table.query().nearest_to(vector).distance_type("cosine")
+            search = table.query().nearest_to(vector).distance_type("cosine")
             for row in await search.where(f"server IN ({servers})").select(["id"]).limit(limit).to_list():
                 scores[row["id"]] = max(scores.get(row["id"], -1.0), round(1 - row["_distance"], 3))
         tools = {f"{sid}/{t.name}": (sid, t) for sid, server in self.servers.items() for t in server.tools}

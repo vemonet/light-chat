@@ -2,7 +2,8 @@
 name: pdn-agent
 services:
   pdn-agent:
-    build:
+    image: pdn-agent
+    build: &build
       context: ..
       dockerfile: pdn-agent/Dockerfile
     env_file: .env
@@ -10,7 +11,21 @@ services:
       ALLOWED_HOSTS: biosoda.unil.ch
     ports:
       - "8084:8000"
-    # Request log, the host folder must be writable by uid 1000
+    # Logs and index of the tools, the host folder must be writable by uid 1000
     volumes:
       - ./data:/app/pdn-agent/data
     restart: unless-stopped
+
+  # Index the tools again while the agent runs, e.g. after a remote MCP server changed its tools:
+  # docker compose run --rm index
+  # Built in `data/lancedb-tmp`, then swapped with `data/lancedb` if it has at least 80% of its tools
+  index:
+    image: pdn-agent
+    build: *build
+    profiles: [index]
+    env_file: .env
+    command: pdn-agent index
+    healthcheck:
+      disable: true
+    volumes:
+      - ./data:/app/pdn-agent/data

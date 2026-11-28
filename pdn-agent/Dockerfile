@@ -28,9 +28,10 @@ COPY packages/python packages/python
 COPY pdn-agent pdn-agent
 COPY --from=js /repo/packages/js/dist/index.js packages/python/src/light_chat_ui/static/light-chat.js
 COPY --from=js /repo/pdn-agent/mcp_servers/widgets/dist pdn-agent/mcp_servers/widgets/dist
-RUN uv sync --frozen --no-editable --package pdn-agent
+# Editable: the modules of the agent stay in /app/pdn-agent with the files they read, for its `pdn-agent` command
+RUN uv sync --frozen --package pdn-agent
 
-# Non-root user, owning the folder of the request log
+# Non-root user, owning the folder of the logs and of the index
 RUN useradd --create-home --uid 1000 app && mkdir -p /app/pdn-agent/data && chown app /app/pdn-agent/data
 USER app
 WORKDIR /app/pdn-agent
@@ -40,5 +41,8 @@ EXPOSE 8000
 # per IP (3/s, 10/s with NCBI_API_KEY) within a process, each worker would add its own share.
 # Override it in .env, e.g. WEB_CONCURRENCY=4 with NCBI_API_KEY set
 ENV WEB_CONCURRENCY=1
+# `X-Forwarded-*` headers trusted from any reverse proxy
+ENV FORWARDED_ALLOW_IPS=*
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/info')"
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# Indexes the tools once, then starts the workers
+CMD ["pdn-agent", "serve", "--host", "0.0.0.0"]

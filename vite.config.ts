@@ -76,7 +76,12 @@ export default defineConfig({
       // Widgets of the MCP servers bundled in `pdn-agent/mcp_servers/widgets/dist/`
       pdn: {
         dependsOn: ["build:py", "pdn-agent#build"],
-        command: ["cd pdn-agent && uv run --env-file .env uvicorn app:app --port 8083 --reload"],
+        command: ["cd pdn-agent && uv run --env-file .env pdn-agent serve --port 8083 --reload"],
+      },
+      // Index the tools of the MCP servers again in `pdn-agent/data/lancedb`, also while the agent runs
+      "pdn:index": {
+        command: ["cd pdn-agent && uv run --env-file .env pdn-agent index"],
+        cache: false,
       },
       // Add the tools of the MCP servers missing in the reference file `pdn-agent/annotations.json`
       "pdn:annotate": {

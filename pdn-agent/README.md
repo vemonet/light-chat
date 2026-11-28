@@ -50,7 +50,13 @@ Start the server:
 vp run pdn
 ```
 
-Open http://localhost:8084, and pick the model and its reasoning effort in the settings menu. Try "How many Klebsiella pneumoniae isolates in NCBI Pathogen Detection carry a KPC carbapenemase gene?", "Which E. coli gene expression studies involve ciprofloxacin?" or "Show the domains, PTMs and variants of human AKT1".
+It runs the `pdn-agent` command of [`cli.py`](cli.py) from this folder: `uv run --env-file .env pdn-agent serve`, which indexes the tools of the MCP servers, then starts uvicorn (`--host`, `--port`, `--workers`, `--reload`). `pdn-agent index` only indexes the tools, also while the server runs:
+
+```bash
+vp run pdn:index
+```
+
+Open http://localhost:8083, and pick the model and its reasoning effort in the settings menu. Try "How many Klebsiella pneumoniae isolates in NCBI Pathogen Detection carry a KPC carbapenemase gene?", "Which E. coli gene expression studies involve ciprofloxacin?" or "Show the domains, PTMs and variants of human AKT1".
 
 ## Index of the tools
 
@@ -62,7 +68,11 @@ vp run pdn:annotate
 
 It runs [`annotate.py`](annotate.py), which calls `INDEX_MODEL` once per missing tool and leaves the tools already in the file as they are. Remove a tool from the file to annotate it again. It also warns about the terms of the file that are not in EDAM, and lists the tools of the file that their server no longer has.
 
-At startup the tools of all the MCP servers, local and remote, are indexed in the LanceDB folder `data/index` (`INDEX_DIR`) by [`index.py`](index.py), in the background: the description of each tool and its annotation are embedded on the CPU of the app by [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), run with [fastembed](https://github.com/qdrant/fastembed). No embedding is requested from the model endpoint. The model (465 MB) is downloaded from Hugging Face to `data/fastembed` the first time, and takes about 1 GB of memory once loaded. It reads the first 512 tokens of a text, so the annotation comes before the description of the tool in the text embedded. A tool already indexed with the same text is skipped, so only the first start, the new tools and the ones whose description or annotation changed are embedded. With several workers (`WEB_CONCURRENCY`) a lock on the file `data/index.lock` lets one worker index at a time: the first one embeds the tools, the others wait for it and find them indexed. Tools that are not in the reference file are indexed and served without EDAM terms, and listed in a warning.
+`pdn-agent index` indexes the tools of all the MCP servers, the local one and the remote ones that answer, in the LanceDB folder `data/lancedb` (`INDEX_DIR`, or `-o`) with [`index.py`](index.py): the description of each tool and its annotation are embedded on the CPU of the app by [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), run with [fastembed](https://github.com/qdrant/fastembed). No embedding is requested from the model endpoint. The model (465 MB) is downloaded from Hugging Face to `data/fastembed` the first time, and takes about 1 GB of memory once loaded. It reads the first 512 tokens of a text, so the annotation comes before the description of the tool in the text embedded. A tool already indexed with the same text keeps its vector, so only the first run, the new tools and the ones whose description or annotation changed are embedded. Tools that are not in the reference file are indexed and served without EDAM terms, and listed in a warning.
+
+The index is built in `data/lancedb-tmp`, then swapped with `data/lancedb` if it is healthy: at least 80% of the tools of the index it replaces. Otherwise, e.g. when a remote server with many tools is unavailable, the previous index is kept and the command exits with 1. A lock on the file `data/lancedb.lock` lets one run index at a time.
+
+`pdn-agent serve` runs `pdn-agent index` before starting the app, once for all its workers (`WEB_CONCURRENCY`), and starts with the previous index when it fails. The app itself only reads the index, and opens the new folder at the next search after a swap, so the tools can be indexed again while it runs. Without index, `search_resources` returns nothing and the app logs a warning at startup.
 
 `search_resources` takes a list of queries in `input`, embeds each of them and returns the descriptions of the closest tools, each with a similarity `score`. The hits of the queries follow each other, up to `limit` for each query, a tool found by several queries being returned once with its highest score.
 
@@ -138,6 +148,12 @@ Or build and run the image directly:
 ```bash
 docker build -f pdn-agent/Dockerfile -t pdn-agent .
 docker run -p 8084:8000 --env-file pdn-agent/.env pdn-agent
+```
+
+The container runs `pdn-agent serve`: it indexes the tools, then starts the workers. To index them again while the agent runs, e.g. after a remote MCP server changed its tools, run the `index` service of the compose file, which has its own profile and is not started by `docker compose up`:
+
+```bash
+docker compose run --rm index
 ```
 
 The image runs 1 uvicorn worker process by default. Set `WEB_CONCURRENCY` in `.env` to run more, e.g. `WEB_CONCURRENCY=4`. Each worker paces its NCBI, GEO and PubMed requests on its own, so several workers can exceed the NCBI limit per IP: set `NCBI_API_KEY` with them.

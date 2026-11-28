@@ -19,3 +19,15 @@ dependencies = [
 
 [tool.uv.sources]
 light-chat-ui = { workspace = true }
+
+[project.scripts]
+pdn-agent = "cli:main"
+
+# Installed as editable for its `pdn-agent` command: the modules stay in this folder, with the files they read
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+include = ["*.py", "mcp_servers"]
+dev-mode-dirs = ["."]
