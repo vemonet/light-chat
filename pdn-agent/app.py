@@ -103,8 +103,8 @@ class Settings(BaseSettings):
     openai_base_url: str = "https://openrouter.ai/api/v1"
     openai_api_key: SecretStr | None = None
     models: Annotated[list[Model], NoDecode, BeforeValidator(parse_models)] = [
-        Model(name="deepseek/deepseek-v4.1-flash-1017", effort=["none", "low", "high", "max"], default_effort="low"),
-        Model(name="mistralai/mistral-large-4-0", effort=["none", "high"], default_effort="high"),
+        Model(name="mistralai/mistral-5-nano", effort=["low", "high"], default_effort="high"),
+        Model(name="deepseek/deepseek-v4.1-flash-1214", effort=["none", "low", "high", "max"], default_effort="low"),
         Model(
             name="anthropic/claude-haiku-5.5",
             effort=["none", "low", "medium", "high", "xhigh", "max"],

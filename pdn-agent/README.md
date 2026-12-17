@@ -35,7 +35,7 @@ OPENAI_API_KEY=sk-...
 OPENAI_BASE_URL=https://openrouter.ai/api/v1
 # Optional, tool calling models to pick from in the UI, the first is the default. Comma-separated names,
 # or a JSON list to set the reasoning effort levels of each model, lowest first (no effort slider without levels)
-MODELS='[{"name": "deepseek/deepseek-v4.1-flash-1017", "effort": ["none", "low", "high", "max"], "default_effort": "high"}, "mistralai/mistral-large-4-0"]'
+MODELS='[{"name": "deepseek/deepseek-v4.1-flash-1214", "effort": ["none", "low", "high", "max"], "default_effort": "high"}, "mistralai/mistral-5-nano"]'
 # Optional, raises the NCBI rate limit from 3 to 10 requests per second
 NCBI_API_KEY=
 # Optional, public hostnames behind a reverse proxy, accepted by the MCP server besides localhost
