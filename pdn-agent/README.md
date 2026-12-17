@@ -40,6 +40,8 @@ MODELS='[{"name": "deepseek/deepseek-v4.1-flash-1017", "effort": ["none", "low",
 NCBI_API_KEY=
 # Optional, public hostnames behind a reverse proxy, accepted by the MCP server besides localhost
 # ALLOWED_HOSTS=pdn.example.org
+# Optional, last messages of the user sent to the model with their answers and tool calls (10 by default)
+# HISTORY_TURNS=10
 # Optional, model annotating the tools in annotate.py (the first of MODELS by default)
 # INDEX_MODEL=deepseek/deepseek-v4.1-flash-1017
 ```

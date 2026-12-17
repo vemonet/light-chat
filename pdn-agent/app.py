@@ -29,7 +29,9 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import Tool
 from pydantic import BaseModel, BeforeValidator, Field, SecretStr
 from pydantic_ai import Agent, ModelRetry, RunContext, ToolReturn
+from pydantic_ai.capabilities import ProcessHistory
 from pydantic_ai.mcp import MCPToolset
+from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.toolsets import AbstractToolset, CombinedToolset, ToolsetTool
@@ -125,6 +127,8 @@ class Settings(BaseSettings):
     feedback_log_file: Path = Path("data/feedback_logs.jsonl")
     # Hide the MCP tools from the model until it finds them with the `search_tools` tool, instead of sending them all
     defer_tools: bool = True
+    # Last messages of the user sent to the model with their answers and tool calls, the older ones are dropped
+    history_turns: int = 10
     # LanceDB folder of the index of the tools of all MCP servers, written by `pdn-agent index`, also run when
     # `pdn-agent serve` starts, and searched by the MCP server on `/index/mcp`. The embedding model is downloaded
     # next to it, in `fastembed`
@@ -223,8 +227,25 @@ class Deps:
     """Public URL of the MCP server of this app"""
 
 
-# Failed tool calls are sent back to the model a few times, e.g. to fix an invalid query
-agent = Agent(toolsets=toolsets, deps_type=Deps, retries={"tools": 3})
+def keep_recent_turns(messages: list[ModelMessage]) -> list[ModelMessage]:
+    """Last turns of a conversation (`HISTORY_TURNS`), run before each request to the model. A turn starts at a
+    message of the user, so the tool calls kept always have their result"""
+    starts = [
+        i
+        for i, m in enumerate(messages)
+        if isinstance(m, ModelRequest) and any(isinstance(p, UserPromptPart) for p in m.parts)
+    ]
+    return messages[starts[-settings.history_turns] :] if len(starts) > settings.history_turns else messages
+
+
+# Failed tool calls are sent back to the model a few times, e.g. to fix an invalid query. Long conversations are
+# cut to their last turns
+agent = Agent(
+    toolsets=toolsets,
+    deps_type=Deps,
+    retries={"tools": 3},
+    capabilities=[ProcessHistory(keep_recent_turns)],
+)
 
 
 @agent.instructions
